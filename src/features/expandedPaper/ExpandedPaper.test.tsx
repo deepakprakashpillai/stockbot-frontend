@@ -17,6 +17,7 @@ import {
   preflightResult,
   comparison,
   financial,
+  openMargin,
   periodReport,
   setups,
   statusPanel,
@@ -31,6 +32,10 @@ let trials = [trial()];
 let prepared = false;
 let preflightSelection = true;
 let candleResponse = candlePage();
+let preflightBlocking: string[] = [];
+let reportOpenMargin: ReturnType<typeof openMargin> | null = null;
+let decisionReasons: string[] = [];
+let eventTypes: string[] = [];
 const preparation = {
   id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
   index: "NIFTY",
@@ -59,7 +64,14 @@ function backend(url: string) {
       as_of: "x",
     });
   if (path.startsWith("/preflight"))
-    return json(preflightResult({}, !!preflightSelection));
+    return json(
+      preflightResult(
+        preflightBlocking.length
+          ? { eligible: false, blocking: preflightBlocking }
+          : {},
+        !!preflightSelection,
+      ),
+    );
   if (path.startsWith("/versions")) return json({ id: "v1" }, 201);
   if (path.startsWith(`/${TRIAL_ID}/candles`)) return json(candleResponse);
   if (path.startsWith(`/${TRIAL_ID}/status`))
@@ -68,11 +80,31 @@ function backend(url: string) {
       : json(statusPanel(execution, {}, { fixture_only: false }));
   if (path.startsWith(`/${TRIAL_ID}/report/period`))
     return json(periodReport());
-  if (path.startsWith(`/${TRIAL_ID}/report`)) return json(financial());
+  if (path.startsWith(`/${TRIAL_ID}/report`))
+    return json({ ...financial(), open_margin: reportOpenMargin });
   if (path.startsWith(`/${TRIAL_ID}/decisions`))
-    return json({ items: [], next_cursor: null });
+    return json({
+      items: decisionReasons.length
+        ? [
+            {
+              ...statusPanel("SKIPPED", {}, {}).latest_decision!,
+              reasons: decisionReasons,
+            },
+          ]
+        : [],
+      next_cursor: null,
+    });
   if (path.startsWith(`/${TRIAL_ID}/events`))
-    return json({ items: [], next_after_sequence: null });
+    return json({
+      items: eventTypes.map((type, i) => ({
+        created_at: "2026-12-05T04:00:00Z",
+        payload: {},
+        sequence: i + 1,
+        type,
+        version: "1",
+      })),
+      next_after_sequence: null,
+    });
   if (path.startsWith(`/${TRIAL_ID}/commands/`))
     return json({
       action: "FLATTEN",
@@ -134,6 +166,10 @@ beforeEach(() => {
   prepared = false;
   preflightSelection = true;
   candleResponse = candlePage();
+  preflightBlocking = [];
+  reportOpenMargin = null;
+  decisionReasons = [];
+  eventTypes = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -199,14 +235,84 @@ it("shows blocked setups as blocked and never offers to start them", async () =>
   renderPage("/paper/models?tab=setup");
   const model4 = await screen.findByTestId("setup-MODEL4-NIFTY");
   expect(model4.textContent).toContain("Blocked");
-  expect(model4.textContent).toContain("D01 (Model 4 stop policy)");
   expect(model4.querySelector("button")).toBeNull();
-  const model5 = screen.getByTestId("setup-MODEL5-NIFTY");
-  expect(model5.textContent).toContain("Blocked");
-  expect(model5.textContent).toContain("Missing wing substitution");
+  const scaled = screen.getByTestId("setup-MODEL2-SENSEX");
+  expect(scaled.textContent).toContain("Blocked");
+  expect(scaled.textContent).toContain(
+    "Not available yet: waiting for BSE access and data checks",
+  );
+  expect(scaled.textContent).not.toMatch(/partner/i);
   expect(screen.getByTestId("setup-MODEL6-NIFTY").textContent).toContain(
     "Available",
   );
+});
+
+it("shows that all partner decisions are answered", async () => {
+  renderPage("/paper/models?tab=setup");
+  await screen.findByText("Partner decisions: all answered (5 Dec 2026)");
+  expect(screen.queryByText(/awaiting/i)).toBeNull();
+});
+
+it("presents the scaled-feed preflight code as not available yet", async () => {
+  prepared = true;
+  preflightBlocking = ["SCALED_REAL_FEED_ADMISSION_PENDING_ACCESS_AND_DATA"];
+  renderPage("/paper/models?tab=setup");
+  fireEvent.click(await screen.findByRole("button", { name: "6A" }));
+  await screen.findByText(/Prepared for/);
+  fireEvent.change(screen.getByLabelText("Expiry date"), {
+    target: { value: "2026-12-10" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Check readiness" }));
+  await screen.findByText(
+    "Not available yet: waiting for BSE access and data checks",
+  );
+  expect(screen.queryByText(/SCALED_REAL_FEED/)).toBeNull();
+});
+
+it("shows logged-only flags as warnings and shadow stops as notes", async () => {
+  decisionReasons = [
+    "WOULD_PAUSE_DAILY",
+    "MAXLOSS_OVER",
+    "STOP_SHADOW_BIDASK",
+    "STRIKE_SUB",
+    "BRAND_NEW_CODE",
+  ];
+  eventTypes = ["LOSS_STREAK_RESUMED"];
+  renderPage();
+  const daily = (await screen.findAllByTestId("reason-WOULD_PAUSE_DAILY"))[0];
+  expect(daily.textContent).toContain("Daily loss limit would have paused");
+  expect(daily.textContent).toContain("logged only — no trade was blocked");
+  expect(daily.className).toContain("amber");
+  expect(screen.getAllByTestId("reason-MAXLOSS_OVER")[0].textContent).toContain(
+    "logged only — no trade was blocked",
+  );
+  const shadow = screen.getAllByTestId("reason-STOP_SHADOW_BIDASK")[0];
+  expect(shadow.textContent).toContain("never an exit");
+  expect(shadow.className).toContain("sky");
+  expect(screen.getAllByTestId("reason-STRIKE_SUB")[0].className).toContain(
+    "sky",
+  );
+  expect((await screen.findAllByText("BRAND_NEW_CODE")).length).toBeGreaterThan(
+    0,
+  );
+  await screen.findByText("Trading resumed after a loss-streak pause.");
+});
+
+it("shows open margin for all models, with estimated basis and missing count", async () => {
+  reportOpenMargin = openMargin();
+  renderPage();
+  const panel = await screen.findByTestId("open-margin");
+  await waitFor(() => expect(panel.textContent).toContain("₹1,50,000.00"));
+  expect(panel.textContent).toContain("Open margin (all models)");
+  expect(panel.textContent).toContain("Basis: estimated");
+  expect(panel.textContent).toContain("1 without a margin figure");
+  expect(panel.textContent).not.toContain("ASSUMED");
+});
+
+it("handles a report without open margin", async () => {
+  renderPage();
+  const panel = await screen.findByTestId("open-margin");
+  expect(panel.textContent).toContain("Not available yet.");
 });
 
 it("explains when no market inputs are prepared and blocks starting", async () => {

@@ -13,7 +13,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useCatalogue } from "./useCatalogue";
 import { Controls } from "./Controls";
 import { SpotChart } from "./SpotChart";
-import { Alert, Empty, Metric, Pill, ProvenanceBadge } from "./parts";
+import {
+  Alert,
+  Empty,
+  Metric,
+  Pill,
+  ProvenanceBadge,
+  ReasonList,
+} from "./parts";
 import type { OperationState } from "./useOperation";
 import {
   FEED_TEXT,
@@ -24,7 +31,7 @@ import {
   indexLabel,
   modelLabel,
   moneyTone,
-  reasonsText,
+  openMarginSummary,
   type ReasonLookup,
 } from "./presentation";
 
@@ -119,6 +126,8 @@ export function SessionPanel({
         />
       </div>
 
+      <OpenMarginPanel margin={report.data?.open_margin} />
+
       <div className="grid items-start gap-4 xl:grid-cols-2">
         <DecisionCard panel={panel} reason={reason} />
         <ScheduleCard panel={panel} reason={reason} />
@@ -144,9 +153,46 @@ export function SessionPanel({
           loading={decisions.isLoading}
           reason={reason}
         />
-        <EventsCard rows={events.data} loading={events.isLoading} />
+        <EventsCard
+          rows={events.data}
+          loading={events.isLoading}
+          reason={reason}
+        />
       </div>
     </div>
+  );
+}
+
+function OpenMarginPanel({
+  margin,
+}: {
+  margin: FinancialReport["open_margin"] | undefined;
+}) {
+  const summary = margin ? openMarginSummary(margin) : null;
+  return (
+    <Card data-testid="open-margin">
+      <CardHeader>
+        <CardTitle>Open margin (all models)</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-1 text-sm">
+        {!summary ? (
+          <p className="text-muted-foreground">Not available yet.</p>
+        ) : (
+          <>
+            <p className="text-lg font-semibold">{summary.total}</p>
+            <p className="text-muted-foreground">
+              Basis: {summary.basis} · {summary.positions} open{" "}
+              {summary.positions === 1 ? "position" : "positions"}
+            </p>
+            {summary.missing > 0 && (
+              <p className="text-amber-900">
+                {summary.missing} without a margin figure
+              </p>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -194,7 +240,9 @@ function DecisionCard({
         ) : (
           <>
             <p className="font-medium">{humanize(d.type)}</p>
-            <p>{reasonsText(d.reasons, reason)}</p>
+            <div>
+              <ReasonList codes={d.reasons} reason={reason} />
+            </div>
             <p className="text-xs text-muted-foreground">
               Based on inputs available {formatTime(d.available_at)} · journal #
               {d.source_sequence}.{d.ordinal}
@@ -409,9 +457,9 @@ function HistoryCard({
           rows.map((d) => (
             <div key={d.id} className="border-l-2 border-primary/40 pl-3">
               <p className="text-sm font-medium">{humanize(d.type)}</p>
-              <p className="text-xs text-muted-foreground">
-                {reasonsText(d.reasons, reason)}
-              </p>
+              <div className="text-xs text-muted-foreground">
+                <ReasonList codes={d.reasons} reason={reason} />
+              </div>
               <p className="text-xs text-muted-foreground">
                 Journal #{d.source_sequence}.{d.ordinal}
               </p>
@@ -426,9 +474,11 @@ function HistoryCard({
 function EventsCard({
   rows,
   loading,
+  reason,
 }: {
   rows: AuditEvent[] | undefined;
   loading: boolean;
+  reason: ReasonLookup;
 }) {
   return (
     <Card>
@@ -444,6 +494,11 @@ function EventsCard({
           rows.map((event) => (
             <div key={event.sequence} className="rounded border p-2">
               <p className="font-medium">{humanize(event.type)}</p>
+              {event.type === "LOSS_STREAK_RESUMED" && (
+                <p className="mt-1">
+                  <Pill tone="info">Alert</Pill> {reason(event.type)}
+                </p>
+              )}
               <p className="text-muted-foreground">
                 {formatTime(event.created_at)}
               </p>

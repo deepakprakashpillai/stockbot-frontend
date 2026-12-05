@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import {
   PROVENANCE_TEXT,
+  reasonNotice,
+  type ReasonLookup,
   TONE_CLASS,
   type Provenance,
   type Tone,
@@ -86,5 +88,39 @@ export function Alert({
 export function Empty({ children }: { children: ReactNode }) {
   return (
     <p className="py-6 text-center text-sm text-muted-foreground">{children}</p>
+  );
+}
+
+/** Reason codes in plain words; logged-only flags and notes stand out. */
+export function ReasonList({
+  codes,
+  reason,
+}: {
+  codes: string[] | undefined;
+  reason: ReasonLookup;
+}) {
+  if (!codes?.length) return <span className="block">No reason recorded.</span>;
+  return (
+    <span className="block space-y-1">
+      {codes.map((code) => {
+        const { tone, note } = reasonNotice(code);
+        if (tone === "neutral")
+          return (
+            <span key={code} className="block">
+              {reason(code)}
+            </span>
+          );
+        return (
+          <span
+            key={code}
+            data-testid={`reason-${code}`}
+            className={cn("block rounded border px-2 py-1", TONE_CLASS[tone])}
+          >
+            {reason(code)}
+            {note ? ` (${note})` : ""}
+          </span>
+        );
+      })}
+    </span>
   );
 }

@@ -181,6 +181,7 @@ export const financial = (): FinancialReport => ({
   held_entry_cash: "0",
   ledger: [],
   official_settlement_count: 0,
+  open_margin: null,
   positions: [],
   quote_closed_count: 0,
   realized_fees: "40.25",
@@ -288,24 +289,23 @@ export const setups = (): Setup[] => [
     configurations: [],
     index: "NIFTY",
     model: "MODEL4",
-    pending_decisions: ["D01", "D04"],
+    pending_decisions: [],
     policy_hash: null,
     policy_version: null,
     public_start_supported: false,
   },
   {
-    adapter_registered: true,
-    adapter_version: "a",
-    artifact_hash: "x",
-    code_version: "m5",
-    configurations: [{ configuration: "5A", shadow_required: false }],
-    index: "NIFTY",
-    model: "MODEL5",
-    // Registered, but a partner decision is still open: must stay blocked.
-    pending_decisions: ["D03"],
-    policy_hash: "y",
-    policy_version: "draft1",
-    public_start_supported: true,
+    adapter_registered: false,
+    adapter_version: null,
+    artifact_hash: null,
+    code_version: null,
+    configurations: [],
+    index: "SENSEX",
+    model: "MODEL2",
+    pending_decisions: [],
+    policy_hash: null,
+    policy_version: null,
+    public_start_supported: false,
   },
 ];
 
@@ -318,27 +318,51 @@ export const catalogue = (): Catalogue => ({
       category: "SKIP",
       summary: "Skipped: the market was flat.",
     },
+    {
+      code: "WOULD_PAUSE_DAILY",
+      category: "RUNTIME",
+      summary: "Daily loss limit would have paused trading.",
+    },
+    {
+      code: "WOULD_PAUSE_MONTHLY",
+      category: "RUNTIME",
+      summary: "Monthly loss limit would have paused trading.",
+    },
+    {
+      code: "WOULD_PAUSE_STREAK",
+      category: "RUNTIME",
+      summary: "A loss streak would have paused trading.",
+    },
+    {
+      code: "MAXLOSS_OVER",
+      category: "RUNTIME",
+      summary: "Maximum loss was above the limit.",
+    },
+    {
+      code: "STOP_SHADOW_BIDASK",
+      category: "EXIT",
+      summary: "Bid/ask stop measured for comparison.",
+    },
+    {
+      code: "LOSS_STREAK_RESUMED",
+      category: "OPERATOR",
+      summary: "Trading resumed after a loss-streak pause.",
+    },
+    {
+      code: "STRIKE_SUB",
+      category: "ENTRY",
+      summary: "A nearby strike was used instead.",
+    },
   ],
-  pending_decisions: [
-    {
-      id: "D01",
-      title: "Model 4 stop policy",
-      affects: "Model 4",
-      status: "AWAITING_PARTNER",
-    },
-    {
-      id: "D03",
-      title: "Missing wing substitution",
-      affects: "Model 5",
-      status: "AWAITING_PARTNER",
-    },
-    {
-      id: "D04",
-      title: "Model 4 settlement",
-      affects: "Model 4",
-      status: "AWAITING_PARTNER",
-    },
-  ],
+  pending_decisions: ["D01", "D02", "D03", "D04", "D05", "D06"].map((id) => ({
+    id,
+    title: `Decision ${id}`,
+    affects: "Models",
+    status: "RESOLVED" as const,
+    resolved_on: "2026-12-05",
+    record:
+      "docs/partner-review/2026-12-05-expanded-paper-decisions-D01-D06.md",
+  })),
 });
 
 const candidate = (id: string) => ({
@@ -416,4 +440,36 @@ export const candlePage = (over: Partial<CandlePage> = {}): CandlePage => ({
   truncated: false,
   incomplete_bars_skipped: 2,
   ...over,
+});
+
+export const openMargin = (): NonNullable<FinancialReport["open_margin"]> => ({
+  as_of_day: "2026-12-05",
+  by_basis: { ASSUMED: "150000.00" },
+  complete: false,
+  currency: "INR",
+  missing_margin_count: 1,
+  open_position_count: 2,
+  positions: [
+    {
+      index: "NIFTY",
+      margin: "150000.00",
+      margin_basis: "ASSUMED",
+      margin_source: "DERIVED",
+      model: "MODEL6",
+      position_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      shadow: false,
+      trial_id: TRIAL_ID,
+    },
+    {
+      index: "NIFTY",
+      margin: null,
+      margin_basis: null,
+      margin_source: "MISSING",
+      model: "MODEL5",
+      position_id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      shadow: false,
+      trial_id: TRIAL_ID,
+    },
+  ],
+  total_margin: "150000.00",
 });

@@ -4,10 +4,15 @@ import {
   allowedActions,
   comparableWith,
   formatMoney,
+  SCALED_PENDING_CODE,
   isAvailable,
+  openMarginSummary,
+  partnerDecisionsText,
+  preflightText,
+  reasonNotice,
   setupBlockers,
 } from "./presentation";
-import { setups, trial } from "./fixtures";
+import { catalogue, openMargin, setups, trial } from "./fixtures";
 
 describe("formatMoney", () => {
   it("formats decimal strings without binary floats", () => {
@@ -23,17 +28,72 @@ describe("formatMoney", () => {
 });
 
 describe("setup availability", () => {
-  const [available, unregistered, pendingDecision] = setups();
-  it("treats only registered setups with no open decisions as available", () => {
+  const [available, unregistered, scaled] = setups();
+  it("treats only registered, startable setups as available", () => {
     expect(isAvailable(available)).toBe(true);
     expect(isAvailable(unregistered)).toBe(false);
-    expect(isAvailable(pendingDecision)).toBe(false);
+    expect(isAvailable(scaled)).toBe(false);
   });
   it("explains each blocker", () => {
-    expect(setupBlockers(unregistered).join(" ")).toContain("D01; D04");
-    expect(setupBlockers(pendingDecision, (id) => `${id} (Wing)`)).toEqual([
-      "Waiting on partner decision D03 (Wing)",
+    expect(setupBlockers(unregistered).join(" ")).toContain("Not implemented");
+    expect(setupBlockers(scaled)).toEqual([
+      "Not available yet: waiting for BSE access and data checks",
     ]);
+  });
+  it("still shows unknown pending decision codes verbatim", () => {
+    expect(setupBlockers({ ...available, pending_decisions: ["D99"] })).toEqual(
+      ["Waiting on partner decision D99"],
+    );
+  });
+});
+
+describe("partner decisions", () => {
+  it("reports all answered with the date", () => {
+    expect(partnerDecisionsText(catalogue().pending_decisions)).toBe(
+      "Partner decisions: all answered (5 Dec 2026)",
+    );
+  });
+  it("lists decisions that are still open", () => {
+    const rows = catalogue().pending_decisions;
+    rows[0] = { ...rows[0], status: "AWAITING_PARTNER" };
+    expect(partnerDecisionsText(rows)).toContain("still open: D01");
+    expect(partnerDecisionsText(undefined)).toBeNull();
+  });
+});
+
+describe("reason notices", () => {
+  it("marks logged-only flags as warnings and others as notes", () => {
+    for (const code of [
+      "WOULD_PAUSE_DAILY",
+      "WOULD_PAUSE_MONTHLY",
+      "WOULD_PAUSE_STREAK",
+      "MAXLOSS_OVER",
+    ])
+      expect(reasonNotice(code)).toEqual({
+        tone: "warn",
+        note: "logged only — no trade was blocked",
+      });
+    expect(reasonNotice("STOP_SHADOW_BIDASK").tone).toBe("info");
+    expect(reasonNotice("STOP_SHADOW_BIDASK").note).toContain("never an exit");
+    expect(reasonNotice("STRIKE_SUB").tone).toBe("info");
+    expect(reasonNotice("SOMETHING_NEW")).toEqual({ tone: "neutral" });
+  });
+  it("replaces the scaled-feed code with a plain message", () => {
+    expect(preflightText(SCALED_PENDING_CODE, (c) => c)).toBe(
+      "Not available yet: waiting for BSE access and data checks",
+    );
+    expect(preflightText("OTHER", (c) => `<${c}>`)).toBe("<OTHER>");
+  });
+});
+
+describe("open margin", () => {
+  it("labels ASSUMED as estimated", () => {
+    expect(openMarginSummary(openMargin())).toEqual({
+      total: "₹1,50,000.00",
+      basis: "estimated",
+      missing: 1,
+      positions: 2,
+    });
   });
 });
 

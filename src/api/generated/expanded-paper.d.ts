@@ -406,25 +406,7 @@ export interface components {
             /** Scheduled At */
             scheduled_at?: string | null;
         };
-        /**
-         * EntryAcceptance
-         * @description Explicit final-price limits pinned by the strategy's executable policy.
-         */
-        EntryAcceptance: {
-            /** Flag Maximum Loss Above Inr */
-            flag_maximum_loss_above_inr?: string | null;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "CREDIT" | "DEBIT";
-            /** Maximum Debit Points */
-            maximum_debit_points?: string | null;
-            /** Maximum Loss Inr */
-            maximum_loss_inr?: string | null;
-            /** Minimum Credit Points */
-            minimum_credit_points?: string | null;
-        };
+        EntryAcceptance: unknown;
         /** ErrorDetail */
         ErrorDetail: {
             /** Code */
@@ -472,6 +454,8 @@ export interface components {
              * Format: date
              */
             expiry: string;
+            /** Maximum Loss Inr */
+            maximum_loss_inr?: number | string | null;
             /** Net Pnl Inr */
             net_pnl_inr: number | string;
             /** Policy Hash */
@@ -513,6 +497,8 @@ export interface components {
              * Format: date
              */
             expiry: string;
+            /** Maximum Loss Inr */
+            maximum_loss_inr?: string | null;
             /** Net Pnl Inr */
             net_pnl_inr: string;
             /** Policy Hash */
@@ -1396,6 +1382,7 @@ export interface components {
             ledger: components["schemas"]["OptionLedgerRecord"][];
             /** Official Settlement Count */
             official_settlement_count: number;
+            open_margin?: components["schemas"]["OptionOpenMargin"] | null;
             /** Positions */
             positions: components["schemas"]["OptionPositionRecord"][];
             /** Quote Closed Count */
@@ -1622,12 +1609,87 @@ export interface components {
             /** Trial Ids */
             trial_ids: string[];
         };
+        /**
+         * OptionOpenMargin
+         * @description D06: margin over every simulated position open at the end of the report day.
+         */
+        OptionOpenMargin: {
+            /** As Of Day */
+            as_of_day?: string | null;
+            /** By Basis */
+            by_basis: {
+                [key: string]: string;
+            };
+            /** Complete */
+            complete: boolean;
+            /**
+             * Currency
+             * @default INR
+             * @constant
+             */
+            currency: "INR";
+            /** Missing Margin Count */
+            missing_margin_count: number;
+            /** Open Position Count */
+            open_position_count: number;
+            /** Positions */
+            positions: components["schemas"]["OptionOpenMarginPosition"][];
+            /** Total Margin */
+            total_margin: string;
+        };
+        /** OptionOpenMarginPosition */
+        OptionOpenMarginPosition: {
+            /** Index */
+            index: string;
+            /**
+             * Margin
+             * @description Null when no margin or maximum loss was recorded
+             */
+            margin: string | null;
+            /**
+             * Margin Basis
+             * @description ASSUMED (maximum loss x 1.5) or provider
+             */
+            margin_basis: string | null;
+            /**
+             * Margin Source
+             * @enum {string}
+             */
+            margin_source: "RECORDED" | "DERIVED" | "MISSING";
+            /** Model */
+            model: string;
+            /**
+             * Position Id
+             * Format: uuid
+             */
+            position_id: string;
+            /**
+             * Shadow
+             * @default false
+             */
+            shadow: boolean;
+            /**
+             * Trial Id
+             * Format: uuid
+             */
+            trial_id: string;
+        };
         /** OptionPendingDecision */
         OptionPendingDecision: {
             /** Affects */
             affects: string;
             /** Id */
             id: string;
+            /**
+             * Record
+             * @description Workspace path of the dated partner decision record.
+             */
+            record?: string | null;
+            /**
+             * Resolved On
+             * @description Date of the partner answer that resolved this decision.
+             */
+            resolved_on?: string | null;
             /**
              * Status
              * @enum {string}

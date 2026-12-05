@@ -59,73 +59,7 @@
         "title": "BasketRequest",
         "type": "object"
       },
-      "EntryAcceptance": {
-        "additionalProperties": false,
-        "description": "Explicit final-price limits pinned by the strategy's executable policy.",
-        "properties": {
-          "flag_maximum_loss_above_inr": {
-            "anyOf": [
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Flag Maximum Loss Above Inr"
-          },
-          "kind": {
-            "enum": [
-              "CREDIT",
-              "DEBIT"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "maximum_debit_points": {
-            "anyOf": [
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Maximum Debit Points"
-          },
-          "maximum_loss_inr": {
-            "anyOf": [
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Maximum Loss Inr"
-          },
-          "minimum_credit_points": {
-            "anyOf": [
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Minimum Credit Points"
-          }
-        },
-        "required": [
-          "kind"
-        ],
-        "title": "EntryAcceptance",
-        "type": "object"
-      },
+      "EntryAcceptance": {},
       "ErrorDetail": {
         "properties": {
           "code": {
@@ -251,6 +185,22 @@
             "title": "Expiry",
             "type": "string"
           },
+          "maximum_loss_inr": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum Loss Inr"
+          },
           "net_pnl_inr": {
             "anyOf": [
               {
@@ -363,6 +313,18 @@
             "format": "date",
             "title": "Expiry",
             "type": "string"
+          },
+          "maximum_loss_inr": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum Loss Inr"
           },
           "net_pnl_inr": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
@@ -2301,6 +2263,16 @@
             "title": "Official Settlement Count",
             "type": "integer"
           },
+          "open_margin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OptionOpenMargin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "positions": {
             "items": {
               "$ref": "#/components/schemas/OptionPositionRecord"
@@ -2801,6 +2773,143 @@
         "title": "OptionOpenExposure",
         "type": "object"
       },
+      "OptionOpenMargin": {
+        "description": "D06: margin over every simulated position open at the end of the report day.",
+        "properties": {
+          "as_of_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of Day"
+          },
+          "by_basis": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "By Basis",
+            "type": "object"
+          },
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "currency": {
+            "const": "INR",
+            "default": "INR",
+            "title": "Currency",
+            "type": "string"
+          },
+          "missing_margin_count": {
+            "title": "Missing Margin Count",
+            "type": "integer"
+          },
+          "open_position_count": {
+            "title": "Open Position Count",
+            "type": "integer"
+          },
+          "positions": {
+            "items": {
+              "$ref": "#/components/schemas/OptionOpenMarginPosition"
+            },
+            "title": "Positions",
+            "type": "array"
+          },
+          "total_margin": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total Margin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "total_margin",
+          "open_position_count",
+          "missing_margin_count",
+          "complete",
+          "by_basis",
+          "positions"
+        ],
+        "title": "OptionOpenMargin",
+        "type": "object"
+      },
+      "OptionOpenMarginPosition": {
+        "properties": {
+          "index": {
+            "title": "Index",
+            "type": "string"
+          },
+          "margin": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when no margin or maximum loss was recorded",
+            "title": "Margin"
+          },
+          "margin_basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ASSUMED (maximum loss x 1.5) or provider",
+            "title": "Margin Basis"
+          },
+          "margin_source": {
+            "enum": [
+              "RECORDED",
+              "DERIVED",
+              "MISSING"
+            ],
+            "title": "Margin Source",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "position_id": {
+            "format": "uuid",
+            "title": "Position Id",
+            "type": "string"
+          },
+          "shadow": {
+            "default": false,
+            "title": "Shadow",
+            "type": "boolean"
+          },
+          "trial_id": {
+            "format": "uuid",
+            "title": "Trial Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trial_id",
+          "position_id",
+          "model",
+          "index",
+          "margin",
+          "margin_basis",
+          "margin_source"
+        ],
+        "title": "OptionOpenMarginPosition",
+        "type": "object"
+      },
       "OptionPendingDecision": {
         "properties": {
           "affects": {
@@ -2810,6 +2919,31 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "record": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Workspace path of the dated partner decision record.",
+            "title": "Record"
+          },
+          "resolved_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Date of the partner answer that resolved this decision.",
+            "title": "Resolved On"
           },
           "status": {
             "enum": [
@@ -4505,9 +4639,9 @@
     }
   },
   "info": {
-    "description": "Saved expanded sessions only. Queued commands are not fills. Includes scoped feed observations and reconciled current paper accounts. Creation produces approved-policy drafts only. START is queued and revalidated against the committed capture. Per-trial date/ISO-week/expiry reports and bounded daily CSV are available. Selected-session primary/shadow and Model 6/hedge summaries are descriptive only; Journal measurement and exact-scope execution assessment accept declared aligned baselines without conferring counted live-trial acceptance. 1.1.0 adds typed report rows, preflight readiness and approved-policy discovery, a reason/decision catalogue, session provenance and committed index candles; all additions are backward compatible.",
+    "description": "Saved expanded sessions only. Queued commands are not fills. Includes scoped feed observations and reconciled current paper accounts. Creation produces approved-policy drafts only. START is queued and revalidated against the committed capture. Per-trial date/ISO-week/expiry reports and bounded daily CSV are available. Selected-session primary/shadow and Model 6/hedge summaries are descriptive only; Journal measurement and exact-scope execution assessment accept declared aligned baselines without conferring counted live-trial acceptance. 1.1.0 adds typed report rows, preflight readiness and approved-policy discovery, a reason/decision catalogue, session provenance and committed index candles; all additions are backward compatible. 1.2.0 marks partner decisions D01\u2013D06 resolved (resolved_on, record), adds partner-rule reason codes and optional entry-acceptance margin fields; backward compatible.",
     "title": "StockBOT expanded paper inspection and controls",
-    "version": "1.1.0"
+    "version": "1.2.0"
   },
   "openapi": "3.1.0",
   "paths": {

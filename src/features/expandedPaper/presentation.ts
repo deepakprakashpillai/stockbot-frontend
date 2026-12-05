@@ -1,5 +1,7 @@
 import type {
+  Catalogue,
   ExecutionStatus,
+  FinancialReport,
   OptionIndex,
   OptionModel,
   Setup,
@@ -153,6 +155,72 @@ export const reasonsText = (
   reason: ReasonLookup,
 ) => (codes?.length ? codes.map(reason).join(" ") : "No reason recorded.");
 
+/** Codes that only record what would have happened; no trade was blocked. */
+export const LOGGED_ONLY_CODES = [
+  "WOULD_PAUSE_DAILY",
+  "WOULD_PAUSE_MONTHLY",
+  "WOULD_PAUSE_STREAK",
+  "MAXLOSS_OVER",
+];
+export const LOGGED_ONLY_NOTE = "logged only — no trade was blocked";
+
+export type ReasonNotice = { tone: Tone; note?: string };
+/** How a reason code is shown. Unknown codes are plain and verbatim. */
+export function reasonNotice(code: string): ReasonNotice {
+  if (LOGGED_ONLY_CODES.includes(code))
+    return { tone: "warn", note: LOGGED_ONLY_NOTE };
+  if (code === "STOP_SHADOW_BIDASK")
+    return { tone: "info", note: "measurement only — never an exit" };
+  if (code === "LOSS_STREAK_RESUMED") return { tone: "info", note: "alert" };
+  if (code === "STRIKE_SUB") return { tone: "info" };
+  return { tone: "neutral" };
+}
+
+export const SCALED_PENDING_CODE =
+  "SCALED_REAL_FEED_ADMISSION_PENDING_ACCESS_AND_DATA";
+export const SCALED_PENDING_TEXT =
+  "Not available yet: waiting for BSE access and data checks";
+/** Preflight text: the scaled-index wait is not a partner decision. */
+export const preflightText = (code: string, reason: ReasonLookup) =>
+  code === SCALED_PENDING_CODE ? SCALED_PENDING_TEXT : reason(code);
+
+const DAY_FORMAT = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+/** "Partner decisions: all answered (5 Dec 2026)", or what is still open. */
+export function partnerDecisionsText(
+  decisions: Catalogue["pending_decisions"] | undefined,
+): string | null {
+  if (!decisions) return null;
+  const open = decisions.filter((d) => d.status !== "RESOLVED");
+  if (open.length)
+    return `Partner decisions still open: ${open.map((d) => `${d.id} (${d.title})`).join("; ")}`;
+  const days = [
+    ...new Set(decisions.map((d) => d.resolved_on).filter(Boolean)),
+  ].sort();
+  const last = days.at(-1);
+  const when = last
+    ? ` (${DAY_FORMAT.format(new Date(`${last}T00:00:00Z`))})`
+    : "";
+  return `Partner decisions: all answered${when}`;
+}
+
+type OpenMargin = NonNullable<FinancialReport["open_margin"]>;
+export const marginBasisLabel = (basis: string) =>
+  basis === "ASSUMED" ? "estimated" : humanize(basis).toLowerCase();
+export function openMarginSummary(margin: OpenMargin) {
+  const bases = Object.keys(margin.by_basis);
+  return {
+    total: formatMoney(margin.total_margin),
+    basis: bases.length ? bases.map(marginBasisLabel).join(", ") : "none",
+    missing: margin.missing_margin_count,
+    positions: margin.open_position_count,
+  };
+}
+
 export const FEED_TEXT: Record<
   string,
   { label: string; tone: Tone; detail: string }
@@ -197,7 +265,11 @@ export function setupBlockers(
 ): string[] {
   const reasons: string[] = [];
   if (!setup.adapter_registered)
-    reasons.push("Not implemented as a registered runtime for this index");
+    reasons.push(
+      setup.index === "SENSEX" || setup.index === "BANKNIFTY"
+        ? SCALED_PENDING_TEXT
+        : "Not implemented as a registered runtime for this index",
+    );
   else if (!setup.public_start_supported)
     reasons.push("The backend does not support starting this setup");
   if (setup.pending_decisions.length)

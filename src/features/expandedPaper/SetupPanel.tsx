@@ -23,6 +23,8 @@ import {
   indexLabel,
   isAvailable,
   modelLabel,
+  partnerDecisionsText,
+  preflightText,
   setupBlockers,
   todayIst,
 } from "./presentation";
@@ -49,6 +51,8 @@ export function SetupPanel({
   const setups = setupQueries
     .flatMap((q) => q.data ?? [])
     .filter((s) => !model || s.model === model);
+  const { catalogue } = useCatalogue();
+  const decisionsText = partnerDecisionsText(catalogue?.pending_decisions);
   const loadError = setupQueries.find((q) => q.error)?.error;
   const loading = setupQueries.some((q) => q.isLoading);
   const [chosen, setChosen] = useState<{
@@ -89,10 +93,12 @@ export function SetupPanel({
           {!loading && !setups.length && !loadError && (
             <Empty>No setups match these filters.</Empty>
           )}
+          {decisionsText && (
+            <p className="text-sm font-medium">{decisionsText}</p>
+          )}
           <p className="text-xs text-muted-foreground">
-            Blocked setups stay blocked until the backend registers them and the
-            partner decisions (D01–D06) are settled. Nothing here makes a
-            blocked setup startable.
+            Blocked setups stay blocked until the backend registers them.
+            Nothing here makes a blocked setup startable.
           </p>
         </CardContent>
       </Card>
@@ -273,7 +279,7 @@ function StartForm({
           </p>
           {preparation?.blockers.map((b) => (
             <p key={b} className="text-xs">
-              {reason(b)}
+              {preflightText(b, reason)}
             </p>
           ))}
         </div>
@@ -318,7 +324,7 @@ function StartForm({
               </p>
               {result.readiness.blocking.map((b) => (
                 <p key={b} className="mt-1">
-                  {reason(b)}
+                  {preflightText(b, reason)}
                 </p>
               ))}
               {result.unresolved_trial_id && (
@@ -334,7 +340,9 @@ function StartForm({
               {result.readiness.deferred_to_start.length > 0 && (
                 <p className="mt-1 text-xs text-muted-foreground">
                   Checked only at start:{" "}
-                  {result.readiness.deferred_to_start.map(reason).join(" ")}
+                  {result.readiness.deferred_to_start
+                    .map((c) => preflightText(c, reason))
+                    .join(" ")}
                 </p>
               )}
               <p className="mt-1 text-xs text-muted-foreground">
