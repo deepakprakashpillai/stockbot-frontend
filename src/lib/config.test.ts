@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { getRuntimeConfig } from "./config";
 
@@ -63,3 +63,23 @@ describe("getRuntimeConfig", () => {
     });
   });
 });
+
+it.each(["localhost", "127.0.0.1"])(
+  "uses matching test API hostname for %s",
+  (hostname) => {
+    vi.stubGlobal("window", { location: { hostname } });
+    try {
+      expect(
+        getRuntimeConfig({
+          VITE_UI_TEST: "1",
+          VITE_API_BASE_URL: "http://other-host:8001",
+        }),
+      ).toEqual({
+        apiBaseUrl: `http://${hostname}:8001`,
+        websocketUrl: `ws://${hostname}:8001/api/v1/ws`,
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  },
+);

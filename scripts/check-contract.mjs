@@ -38,6 +38,23 @@ if (
   throw new Error("Pinned WebSocket contract lost the demo safety invariants.");
 }
 
+const expandedChecksum = await sha256("contracts/expanded-paper-api-v1.json");
+const expandedPinned = (
+  await readFile("contracts/expanded-paper-api-v1.sha256", "utf8")
+).split(/\s+/)[0];
+const expanded = JSON.parse(
+  await readFile("contracts/expanded-paper-api-v1.json"),
+);
+if (
+  expandedChecksum !== expandedPinned ||
+  Object.keys(expanded.paths).length !== 20 ||
+  !Object.keys(expanded.paths).every((path) =>
+    path.startsWith("/api/v1/option-trials"),
+  )
+) {
+  throw new Error("Pinned expanded paper contract is stale or incomplete.");
+}
+
 console.log(
-  `Contracts verified: REST ${manifest.apiVersion}, WebSocket ${manifest.websocketVersion}.`,
+  `Contracts verified: REST ${manifest.apiVersion}, WebSocket ${manifest.websocketVersion}, expanded paper ${expanded.info.version}.`,
 );

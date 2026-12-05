@@ -20,7 +20,8 @@
     "test:coverage": "vitest run --coverage",
     "test:live-api": "vitest run src/api/system.integration.test.ts",
     "contract:sync": "node scripts/sync-contract.mjs",
-    "contract:generate": "openapi-typescript contracts/backend-openapi.json -o src/api/generated/schema.d.ts",
+    "contract:sync:expanded": "node scripts/sync-expanded-contract.mjs",
+    "contract:generate": "openapi-typescript contracts/backend-openapi.json -o src/api/generated/schema.d.ts && openapi-typescript contracts/expanded-paper-api-v1.json -o src/api/generated/expanded-paper.d.ts",
     "contract:check": "node scripts/check-contract.mjs && pnpm contract:generate && git diff --exit-code -- contracts src/api/generated"
   },
   "dependencies": {

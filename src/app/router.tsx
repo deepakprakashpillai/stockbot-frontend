@@ -37,6 +37,8 @@ const DatasetExplorerPage = lazy(() =>
     default: module.DatasetExplorerPage,
   })),
 );
+import { PaperSimulation } from "../features/model2/PaperSimulation";
+import { ExpandedPaper } from "../features/expandedPaper/ExpandedPaper";
 import { SystemStatusPage } from "../features/system/SystemStatusPage";
 const BacktestStudio = lazy(() =>
   import("../features/studio/BacktestStudio").then((module) => ({
@@ -53,6 +55,8 @@ export function AppRouter() {
 
           {/* New Unified Workflow */}
           <Route path="studio" element={<BacktestStudio />} />
+          <Route path="paper" element={<PaperSimulation />} />
+          <Route path="paper/models" element={<ExpandedPaper />} />
 
           {/* Library Assets */}
           <Route path="library" element={<LibraryRoute />} />

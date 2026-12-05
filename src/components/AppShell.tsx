@@ -8,6 +8,7 @@ import {
   Bot,
   FlaskConical,
   PlayCircle,
+  Radio,
   Library,
   Menu,
   X,
@@ -24,6 +25,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 const links = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
   { to: "/studio", label: "Studio", icon: PlayCircle },
+  { to: "/paper", label: "Paper Simulation", icon: Radio },
+  { to: "/paper/models", label: "Expanded Paper", icon: Radio },
   { to: "/backtests/history", label: "Run History", icon: List },
   { to: "/experiments", label: "Experiments", icon: FlaskConical },
   { to: "/library", label: "Library", icon: Library },
@@ -34,7 +37,7 @@ function NavigationLinks({ onNavigate }: { onNavigate?: () => void }) {
     <nav aria-label="Primary navigation" className="flex flex-col gap-1">
       {links.map(({ to, label, icon: Icon }) => (
         <NavLink
-          end={to === "/"}
+          end={to === "/" || to === "/paper"}
           key={to}
           to={to}
           onClick={onNavigate}

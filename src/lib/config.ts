@@ -31,6 +31,21 @@ export function getRuntimeConfig(
     : window.__STOCKBOT_CONFIG__,
 ): RuntimeConfig {
   const production = env.PROD === true || env.MODE === "production";
+  // Keep the controlled test UI and API on the same site for Strict cookies,
+  // whether the local page is opened via localhost or 127.0.0.1.
+  if (
+    !production &&
+    env.VITE_UI_TEST === "1" &&
+    typeof window !== "undefined" &&
+    ["localhost", "127.0.0.1"].includes(window.location.hostname)
+  ) {
+    const host = window.location.hostname;
+    return {
+      apiBaseUrl: `http://${host}:8001`,
+      websocketUrl: `ws://${host}:8001/api/v1/ws`,
+    };
+  }
+
   const apiValue = browserConfig?.apiBaseUrl ?? env.VITE_API_BASE_URL;
   const websocketValue = browserConfig?.websocketUrl ?? env.VITE_WEBSOCKET_URL;
   if (production && (!apiValue || !websocketValue)) {
