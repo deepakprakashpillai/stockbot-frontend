@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import {
   listPreparations,
@@ -6,6 +6,7 @@ import {
   preflight,
   type OptionIndex,
   type OptionModel,
+  type PolicyCandidate,
   type PreflightResult,
   type Setup,
 } from "@/api/expandedPaper";
@@ -14,6 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, Empty, Pill } from "./parts";
 import { newStart } from "./operations";
 import type { OperationState } from "./useOperation";
+import { useCatalogue } from "./useCatalogue";
 import {
   INDICES,
   formatTime,
@@ -21,32 +23,11 @@ import {
   indexLabel,
   isAvailable,
   modelLabel,
-  reasonText,
   setupBlockers,
   todayIst,
 } from "./presentation";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const POLICY_KEY = "stockbot-expanded-paper-policy-ids";
-type Policies = {
-  feature: string;
-  calendar: string;
-  manifest: string;
-  paper: string;
-};
-function loadPolicies(): Policies {
-  try {
-    const value = JSON.parse(localStorage.getItem(POLICY_KEY) ?? "{}");
-    return {
-      feature: value.feature ?? "",
-      calendar: value.calendar ?? "",
-      manifest: value.manifest ?? "",
-      paper: value.paper ?? "",
-    };
-  } catch {
-    return { feature: "", calendar: "", manifest: "", paper: "" };
-  }
-}
 
 export function SetupPanel({
   model,
@@ -139,7 +120,8 @@ function SetupCard({
   configuration: string;
   onSelect: (configuration: string) => void;
 }) {
-  const blockers = setupBlockers(setup);
+  const { decisionTitle } = useCatalogue();
+  const blockers = setupBlockers(setup, decisionTitle);
   const available = blockers.length === 0;
   return (
     <div
@@ -188,6 +170,14 @@ function SetupCard({
   );
 }
 
+const KINDS = [
+  ["feature", "Feature policy", "feature_policy_id"],
+  ["calendar", "Calendar policy", "calendar_policy_id"],
+  ["instrument_manifest", "Instrument manifest", "instrument_manifest_id"],
+  ["paper", "Paper policy", "paper_policy_id"],
+] as const;
+type Kind = (typeof KINDS)[number][0];
+
 function StartForm({
   setup,
   configuration,
@@ -199,9 +189,10 @@ function StartForm({
   shadow: boolean;
   operation: OperationState;
 }) {
+  const { reason } = useCatalogue();
   const [expiry, setExpiry] = useState("");
   const [capital, setCapital] = useState("500000");
-  const [policies, setPolicies] = useState<Policies>(loadPolicies);
+  const [picked, setPicked] = useState<Partial<Record<Kind, string>>>({});
   const [result, setResult] = useState<PreflightResult | null>(null);
   const day = todayIst();
   const preparations = useQuery({
@@ -221,32 +212,27 @@ function StartForm({
         expiry,
         shadow,
       }),
-    onSuccess: setResult,
+    onSuccess: (r) => {
+      setResult(r);
+      setPicked({});
+    },
   });
-  const policiesValid = Object.values(policies).every((v) => UUID.test(v));
+  const candidates = result?.policy_candidates;
+  // Chosen identity: the operator's choice, else the backend's unambiguous
+  // selection. Manual paste is only a fallback when a kind has no candidates.
+  const chosen = (kind: Kind, field: string) =>
+    picked[kind] ?? candidates?.selection?.[field] ?? "";
+  const ids = KINDS.map(([kind, , field]) => chosen(kind, field));
+  const policiesValid = !!candidates && ids.every((v) => UUID.test(v));
   const capitalValid = /^\d+(\.\d{1,2})?$/.test(capital) && Number(capital) > 0;
-  // The contract fixes can_create/can_start to false: a preflight only lists
-  // blockers and never authorizes a start. The backend re-checks at each step.
+  // A clean check is not a start authorization; the backend revalidates.
   const ready =
     !!result &&
-    result.blockers.length === 0 &&
-    result.preparation_current &&
+    result.readiness.eligible &&
     !result.unresolved_trial_id &&
     !result.existing_cycle_trial_id;
-  const stale = useMemo(
-    () => result && result.scope.expiry !== expiry,
-    [result, expiry],
-  );
+  const field = "rounded-md border bg-background p-2 text-sm";
 
-  function update(next: Partial<Policies>) {
-    const merged = { ...policies, ...next };
-    setPolicies(merged);
-    try {
-      localStorage.setItem(POLICY_KEY, JSON.stringify(merged));
-    } catch {
-      /* optional convenience */
-    }
-  }
   function start() {
     operation.run(
       newStart({
@@ -257,14 +243,13 @@ function StartForm({
         expiry,
         preparationId: preparation!.id,
         startingCapital: capital,
-        featurePolicyId: policies.feature,
-        calendarPolicyId: policies.calendar,
-        manifestId: policies.manifest,
-        paperPolicyId: policies.paper,
+        featurePolicyId: ids[0],
+        calendarPolicyId: ids[1],
+        manifestId: ids[2],
+        paperPolicyId: ids[3],
       }),
     );
   }
-  const field = "rounded-md border bg-background p-2 text-sm";
   return (
     <Card>
       <CardHeader>
@@ -288,7 +273,7 @@ function StartForm({
           </p>
           {preparation?.blockers.map((b) => (
             <p key={b} className="text-xs">
-              {reasonText(b)}
+              {reason(b)}
             </p>
           ))}
         </div>
@@ -316,34 +301,7 @@ function StartForm({
           </label>
         </div>
         <div className="space-y-2">
-          <p className="font-medium">2. Approved policy identifiers</p>
-          <p className="text-xs text-muted-foreground">
-            Ask the backend operator for the approved IDs. The app cannot look
-            them up or create approvals. They are not secrets.
-          </p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {(
-              [
-                ["feature", "Feature policy ID"],
-                ["calendar", "Calendar policy ID"],
-                ["manifest", "Instrument manifest ID"],
-                ["paper", "Paper policy ID"],
-              ] as const
-            ).map(([name, title]) => (
-              <label key={name} className="grid gap-1">
-                {title}
-                <input
-                  className={`${field} font-mono text-xs`}
-                  value={policies[name]}
-                  aria-invalid={!!policies[name] && !UUID.test(policies[name])}
-                  onChange={(e) => update({ [name]: e.target.value.trim() })}
-                />
-              </label>
-            ))}
-          </div>
-        </div>
-        <div className="space-y-2">
-          <p className="font-medium">3. Check readiness</p>
+          <p className="font-medium">2. Check readiness</p>
           <Button
             size="sm"
             variant="outline"
@@ -353,14 +311,14 @@ function StartForm({
             {check.isPending ? "Checking…" : "Check readiness"}
           </Button>
           {check.error && <Alert tone="bad">{check.error.message}</Alert>}
-          {result && !stale && (
+          {result && (
             <div className="rounded-lg border p-3">
               <p className="font-medium">
-                {ready ? "No blockers found" : "Blocked"}
+                {ready ? "Eligible to start" : "Blocked"}
               </p>
-              {result.blockers.map((b) => (
+              {result.readiness.blocking.map((b) => (
                 <p key={b} className="mt-1">
-                  {reasonText(b)}
+                  {reason(b)}
                 </p>
               ))}
               {result.unresolved_trial_id && (
@@ -373,17 +331,22 @@ function StartForm({
                   A session already exists for this cycle.
                 </p>
               )}
+              {result.readiness.deferred_to_start.length > 0 && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Checked only at start:{" "}
+                  {result.readiness.deferred_to_start.map(reason).join(" ")}
+                </p>
+              )}
               <p className="mt-1 text-xs text-muted-foreground">
-                Next entry: {formatTime(result.next_entry_at)}. This check does
-                not reserve, authorize or start anything; the backend checks
-                again at every step.
+                Next entry: {formatTime(result.next_entry_at)}. Eligible does
+                not authorize a start; the backend checks again at every step.
               </p>
               {result.scheduled_actions.length > 0 && (
                 <ul className="mt-1 text-xs text-muted-foreground">
                   {result.scheduled_actions.map((a, i) => (
                     <li key={i}>
                       {formatTime(a.at)} · {humanize(a.kind)}
-                      {a.skip_reason ? ` · ${reasonText(a.skip_reason)}` : ""}
+                      {a.skip_reason ? ` · ${reason(a.skip_reason)}` : ""}
                     </li>
                   ))}
                 </ul>
@@ -391,12 +354,32 @@ function StartForm({
             </div>
           )}
         </div>
+        {result && candidates && (
+          <div className="space-y-2">
+            <p className="font-medium">3. Approved policies</p>
+            <p className="text-xs text-muted-foreground">
+              {candidates.selection
+                ? "One approved policy exists for each kind, so they are filled in."
+                : "Choose the approved policy for each kind."}
+            </p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {KINDS.map(([kind, title, fieldName]) => (
+                <PolicyChoice
+                  key={kind}
+                  title={title}
+                  options={candidates[kind]}
+                  value={chosen(kind, fieldName)}
+                  onChange={(v) => setPicked((c) => ({ ...c, [kind]: v }))}
+                />
+              ))}
+            </div>
+          </div>
+        )}
         <div className="space-y-2">
           <p className="font-medium">4. Start</p>
           <Button
             disabled={
               !ready ||
-              !!stale ||
               !policiesValid ||
               !capitalValid ||
               operation.running ||
@@ -413,5 +396,50 @@ function StartForm({
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+function PolicyChoice({
+  title,
+  options,
+  value,
+  onChange,
+}: {
+  title: string;
+  options: PolicyCandidate[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const field = "rounded-md border bg-background p-2 text-sm";
+  if (!options.length)
+    // Fallback only: the backend found no approved candidate for this kind.
+    return (
+      <label className="grid gap-1">
+        {title} (none approved — paste an ID)
+        <input
+          className={`${field} font-mono text-xs`}
+          value={value}
+          aria-invalid={!!value && !UUID.test(value)}
+          onChange={(e) => onChange(e.target.value.trim())}
+        />
+      </label>
+    );
+  return (
+    <label className="grid gap-1">
+      {title}
+      <select
+        className={field}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        <option value="">Choose…</option>
+        {options.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.version} · approved {o.approval_at.slice(0, 10)} by{" "}
+            {o.approval_identity}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

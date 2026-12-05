@@ -1,5 +1,8 @@
 import type {
+  Catalogue,
+  CandlePage,
   ComparisonReport,
+  PreflightResult,
   ExecutionStatus,
   FinancialReport,
   PeriodAmounts,
@@ -16,6 +19,7 @@ export const trial = (over: Partial<TrialSummary> = {}): TrialSummary => ({
   trial_id: TRIAL_ID,
   definition_hash: "h".repeat(8),
   fixture_only: false,
+  provenance: "REAL_FEED",
   reason: null,
   revision: 3,
   scope: {
@@ -158,14 +162,22 @@ export const financial = (): FinancialReport => ({
   checkpoint_at: null,
   fills: [
     {
-      instrument_key: "NSE_FO|1",
-      side: "SELL",
-      units: 75,
-      price: "102.50",
+      book_sequence: 5,
       filled_at: "2026-12-05T04:10:00Z",
+      instrument_key: "NSE_FO|1",
       intent_id: "i",
+      leg_ordinal: 0,
+      observed_at: "2026-12-05T04:09:59Z",
+      price: "102.50",
+      recorded_at: "2026-12-05T04:10:01Z",
+      session_id: TRIAL_ID,
+      side: "SELL",
+      simulator_version: "s1",
+      stream_id: "st",
+      units: 75,
     },
   ],
+
   held_entry_cash: "0",
   ledger: [],
   official_settlement_count: 0,
@@ -296,3 +308,112 @@ export const setups = (): Setup[] => [
     public_start_supported: true,
   },
 ];
+
+export const catalogue = (): Catalogue => ({
+  version: "stockbot.expanded-paper-api.v1",
+  unknown_code_guidance: "Show unknown codes verbatim.",
+  reasons: [
+    {
+      code: "SKIP_FLAT",
+      category: "SKIP",
+      summary: "Skipped: the market was flat.",
+    },
+  ],
+  pending_decisions: [
+    {
+      id: "D01",
+      title: "Model 4 stop policy",
+      affects: "Model 4",
+      status: "AWAITING_PARTNER",
+    },
+    {
+      id: "D03",
+      title: "Missing wing substitution",
+      affects: "Model 5",
+      status: "AWAITING_PARTNER",
+    },
+    {
+      id: "D04",
+      title: "Model 4 settlement",
+      affects: "Model 4",
+      status: "AWAITING_PARTNER",
+    },
+  ],
+});
+
+const candidate = (id: string) => ({
+  id,
+  version: "v1",
+  body_hash: "h",
+  approval_identity: "partner",
+  approval_at: "2026-12-01T00:00:00Z",
+});
+export const preflightResult = (
+  over: Partial<PreflightResult["readiness"]> = {},
+  selection: boolean = true,
+): PreflightResult => ({
+  version: "stockbot.expanded-paper-api.v1",
+  as_of: "2026-12-05T04:00:00Z",
+  blockers: [],
+  can_create: false,
+  can_start: false,
+  execution_qualification_evaluated: false,
+  existing_cycle_trial_id: null,
+  next_entry_at: "2026-12-10T04:15:00Z",
+  policy_candidates: {
+    basis: "APPROVED_REAL_POLICIES_PASSING_DRAFT_CHECKS",
+    feature: [candidate("a1111111-1111-4111-8111-111111111111")],
+    calendar: [candidate("a2222222-2222-4222-8222-222222222222")],
+    instrument_manifest: [candidate("a3333333-3333-4333-8333-333333333333")],
+    paper: [candidate("a4444444-4444-4444-8444-444444444444")],
+    selection: selection
+      ? {
+          feature_policy_id: "a1111111-1111-4111-8111-111111111111",
+          calendar_policy_id: "a2222222-2222-4222-8222-222222222222",
+          instrument_manifest_id: "a3333333-3333-4333-8333-333333333333",
+          paper_policy_id: "a4444444-4444-4444-8444-444444444444",
+        }
+      : null,
+  },
+  preparation_current: true,
+  preparation_day: "2026-12-05",
+  preparation_hash: "ph",
+  preparation_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  readiness: {
+    eligible: true,
+    blocking: [],
+    deferred_to_start: ["QUOTE_ADMISSION"],
+    ...over,
+  },
+  scheduled_actions: [],
+  scope: trial().scope,
+  setup: setups()[0],
+  unresolved_trial_id: null,
+});
+
+export const candlePage = (over: Partial<CandlePage> = {}): CandlePage => ({
+  version: "stockbot.expanded-paper-api.v1",
+  trial_id: TRIAL_ID,
+  series: "SPOT",
+  instrument_key: "NSE_INDEX|Nifty 50",
+  interval: "PROVIDER_COMPLETED_BAR",
+  basis: "COMMITTED_JOURNAL_THROUGH_EVALUATED_CURSOR",
+  provenance: "REAL_FEED",
+  from_day: "2026-12-05",
+  to_day: "2026-12-05",
+  items: [
+    {
+      start: "2026-12-05T03:45:00Z",
+      end: "2026-12-05T03:46:00Z",
+      open: "24000",
+      high: "24010",
+      low: "23990",
+      close: "24005",
+      volume: null,
+      revision_sequence: 3,
+    },
+  ],
+  truncated: false,
+  incomplete_bars_skipped: 2,
+  ...over,
+});

@@ -3,10 +3,9 @@ import { cn } from "@/lib/utils";
 import {
   PROVENANCE_TEXT,
   TONE_CLASS,
-  provenanceOf,
+  type Provenance,
   type Tone,
 } from "./presentation";
-import type { TrialSummary } from "@/api/expandedPaper";
 
 export function Pill({
   tone = "neutral",
@@ -30,12 +29,8 @@ export function Pill({
   );
 }
 
-export function ProvenanceBadge({
-  trial,
-}: {
-  trial: Pick<TrialSummary, "fixture_only">;
-}) {
-  const info = PROVENANCE_TEXT[provenanceOf(trial)];
+export function ProvenanceBadge({ provenance }: { provenance: Provenance }) {
+  const info = PROVENANCE_TEXT[provenance];
   return (
     <span
       title={info.detail}

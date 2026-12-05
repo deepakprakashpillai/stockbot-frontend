@@ -22,6 +22,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/option-trials/catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reason Catalogue */
+        get: operations["reason_catalogue_api_v1_option_trials_catalogue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/option-trials/preflight": {
         parameters: {
             query?: never;
@@ -167,6 +184,23 @@ export interface paths {
         };
         /** Daily Csv */
         get: operations["daily_csv_api_v1_option_trials__trial_id__audit_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/option-trials/{trial_id}/candles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Candles */
+        get: operations["candles_api_v1_option_trials__trial_id__candles_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -419,7 +453,7 @@ export interface components {
             shadow: boolean;
         };
         /** HistoricalBaseline */
-        HistoricalBaseline: {
+        "HistoricalBaseline-Input": {
             /** Baseline Version */
             baseline_version: string;
             /** Basket Hash */
@@ -459,24 +493,239 @@ export interface components {
              */
             timing: "COMPLETED_CANDLE_CAUSAL";
         };
+        /** HistoricalBaseline */
+        "HistoricalBaseline-Output": {
+            /** Baseline Version */
+            baseline_version: string;
+            /** Basket Hash */
+            basket_hash: string;
+            /** Entry Cash Points */
+            entry_cash_points: string;
+            /**
+             * Entry Day
+             * Format: date
+             */
+            entry_day: string;
+            /** Exit Cost Points */
+            exit_cost_points: string | null;
+            /**
+             * Expiry
+             * Format: date
+             */
+            expiry: string;
+            /** Net Pnl Inr */
+            net_pnl_inr: string;
+            /** Policy Hash */
+            policy_hash: string;
+            /**
+             * Position Id
+             * Format: uuid
+             */
+            position_id: string;
+            /** Source Reference */
+            source_reference: string;
+            /** Source Sha256 */
+            source_sha256: string;
+            /** Spot */
+            spot?: string | null;
+            /**
+             * Timing
+             * @constant
+             */
+            timing: "COMPLETED_CANDLE_CAUSAL";
+        };
         /**
          * IntentAction
          * @enum {string}
          */
         IntentAction: "ENTRY" | "EXIT";
+        /** OptionAssessment */
+        OptionAssessment: {
+            /** Baseline Bundle Hash */
+            baseline_bundle_hash: string;
+            /** Baseline Provenance */
+            baseline_provenance: string;
+            /** Completed Trades */
+            completed_trades: number;
+            /**
+             * Counted Trial
+             * @default false
+             * @constant
+             */
+            counted_trial: false;
+            criteria: components["schemas"]["OptionAssessmentCriteria"];
+            /** Criteria Met */
+            criteria_met: boolean;
+            /**
+             * Entry Delays
+             * @description Keyed by position id
+             */
+            entry_delays: {
+                [key: string]: components["schemas"]["OptionEntryDelay"];
+            };
+            /** Entry Signal Basis */
+            entry_signal_basis: string;
+            /** Entry Signals */
+            entry_signals: number;
+            /** Filled Entries */
+            filled_entries: number;
+            /** Fixture Only */
+            fixture_only: boolean;
+            /**
+             * Live Acceptance Status
+             * @enum {string}
+             */
+            live_acceptance_status: "CONTROLLED_ONLY" | "MEASUREMENT_AND_COUNTED_POLICY_ACCEPTANCE_REQUIRED";
+            /** Matched */
+            matched: components["schemas"]["OptionAssessmentMatch"][];
+            /** Mean Exit Cost Allowance Points */
+            mean_exit_cost_allowance_points: string | null;
+            /** Mean Exit Cost Excess Points */
+            mean_exit_cost_excess_points: string | null;
+            /** Mean Paper Minus Backtest Pnl Inr */
+            mean_paper_minus_backtest_pnl_inr: string | null;
+            /** Mismatched */
+            mismatched: components["schemas"]["OptionAssessmentPosition"][];
+            /** Official Settlements */
+            official_settlements: number;
+            /** Pre Execution Skips */
+            pre_execution_skips: components["schemas"]["OptionPreExecutionSkip"][];
+            /**
+             * Profitability Is Execution Pass Criterion
+             * @default false
+             * @constant
+             */
+            profitability_is_execution_pass_criterion: false;
+            /**
+             * Quote Exit Delays
+             * @description Seconds from exit trigger to fill keyed by position id; null while pending
+             */
+            quote_exit_delays: {
+                [key: string]: string | null;
+            };
+            scope: components["schemas"]["StrategyScope"];
+            /** Unmatched */
+            unmatched: components["schemas"]["OptionAssessmentPosition"][];
+            /** Unused Baseline Position Ids */
+            unused_baseline_position_ids: string[];
+        } & {
+            [key: string]: unknown;
+        };
         /** OptionAssessmentBody */
         OptionAssessmentBody: {
             /** Baselines */
-            baselines?: components["schemas"]["HistoricalBaseline"][];
+            baselines?: components["schemas"]["HistoricalBaseline-Input"][];
             /** Trial Ids */
             trial_ids: string[];
         };
+        /** OptionAssessmentCriteria */
+        OptionAssessmentCriteria: {
+            /**
+             * All Exits Within 300 Seconds
+             * @enum {string}
+             */
+            all_exits_within_300_seconds: "PASS" | "FAIL" | "PENDING" | "NOT_APPLICABLE";
+            /**
+             * Entry Credit
+             * @enum {string}
+             */
+            entry_credit: "PASS" | "FAIL" | "PENDING" | "NOT_APPLICABLE";
+            /**
+             * Entry Fill Rate
+             * @enum {string}
+             */
+            entry_fill_rate: "PASS" | "FAIL" | "PENDING" | "NOT_APPLICABLE";
+            /**
+             * Exit Cost
+             * @enum {string}
+             */
+            exit_cost: "PASS" | "FAIL" | "PENDING" | "NOT_APPLICABLE";
+            /**
+             * Exits Within 60 Seconds
+             * @enum {string}
+             */
+            exits_within_60_seconds: "PASS" | "FAIL" | "PENDING" | "NOT_APPLICABLE";
+            /**
+             * Historical Alignment
+             * @enum {string}
+             */
+            historical_alignment: "PASS" | "FAIL" | "PENDING" | "NOT_APPLICABLE";
+            /**
+             * Mean Pnl Delta
+             * @enum {string}
+             */
+            mean_pnl_delta: "PASS" | "FAIL" | "PENDING" | "NOT_APPLICABLE";
+            /**
+             * Minimum Completed Trades
+             * @enum {string}
+             */
+            minimum_completed_trades: "PASS" | "FAIL" | "PENDING" | "NOT_APPLICABLE";
+            /**
+             * Official Settlement Reconciliation
+             * @enum {string}
+             */
+            official_settlement_reconciliation: "PASS" | "FAIL" | "PENDING" | "NOT_APPLICABLE";
+        } & {
+            [key: string]: unknown;
+        };
+        /** OptionAssessmentMatch */
+        OptionAssessmentMatch: {
+            baseline: components["schemas"]["HistoricalBaseline-Output"];
+            /** Basket Hash */
+            basket_hash: string;
+            /**
+             * Entry Day
+             * Format: date
+             */
+            entry_day: string;
+            /**
+             * Expiry
+             * Format: date
+             */
+            expiry: string;
+            /** Paper Entry Cash Points */
+            paper_entry_cash_points: string;
+            /** Paper Exit Cost Points */
+            paper_exit_cost_points: string | null;
+            /** Paper Net Pnl Inr */
+            paper_net_pnl_inr: string;
+            /** Policy Hash */
+            policy_hash: string;
+            /**
+             * Position Id
+             * Format: uuid
+             */
+            position_id: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** OptionAssessmentPosition */
+        OptionAssessmentPosition: {
+            /** Basket Hash */
+            basket_hash: string;
+            /**
+             * Entry Day
+             * Format: date
+             */
+            entry_day: string;
+            /**
+             * Expiry
+             * Format: date
+             */
+            expiry: string;
+            /** Policy Hash */
+            policy_hash: string;
+            /**
+             * Position Id
+             * Format: uuid
+             */
+            position_id: string;
+        } & {
+            [key: string]: unknown;
+        };
         /** OptionAssessmentReport */
         OptionAssessmentReport: {
-            /** Assessment */
-            assessment: {
-                [key: string]: unknown;
-            };
+            assessment: components["schemas"]["OptionAssessment"];
             /** Trials */
             trials: components["schemas"]["OptionTrialSummary"][];
             /**
@@ -486,12 +735,31 @@ export interface components {
              */
             version: "stockbot.expanded-paper-api.v1";
         };
+        /** OptionAuditEvent */
+        OptionAuditEvent: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Payload
+             * @description Event-type specific audit payload
+             */
+            payload: {
+                [key: string]: unknown;
+            };
+            /** Sequence */
+            sequence: number;
+            /** Type */
+            type: string;
+            /** Version */
+            version: string;
+        };
         /** OptionAuditPage */
         OptionAuditPage: {
             /** Items */
-            items: {
-                [key: string]: unknown;
-            }[];
+            items: components["schemas"]["OptionAuditEvent"][];
             /** Next After Sequence */
             next_after_sequence: number | null;
             /**
@@ -505,6 +773,141 @@ export interface components {
         OptionBasket: {
             /** Legs */
             legs: components["schemas"]["OptionLeg"][];
+        };
+        /** OptionBookMeasurement */
+        OptionBookMeasurement: {
+            ask_quantity: components["schemas"]["OptionDistribution"] | null;
+            bid_quantity: components["schemas"]["OptionDistribution"] | null;
+            /**
+             * First At
+             * Format: date-time
+             */
+            first_at: string;
+            gap_seconds: components["schemas"]["OptionDistribution"] | null;
+            /** Last At */
+            last_at: string | null;
+            spread_points: components["schemas"]["OptionDistribution"] | null;
+            /** Updates */
+            updates: number;
+            /** Updates By Ist Minute */
+            updates_by_ist_minute: {
+                [key: string]: number;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        /** OptionCandle */
+        OptionCandle: {
+            /** Close */
+            close: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** High */
+            high: string;
+            /** Low */
+            low: string;
+            /** Open */
+            open: string;
+            /** Revision Sequence */
+            revision_sequence: number;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** Volume */
+            volume: string | null;
+        };
+        /** OptionCandlePage */
+        OptionCandlePage: {
+            /**
+             * Basis
+             * @default COMMITTED_JOURNAL_THROUGH_EVALUATED_CURSOR
+             * @constant
+             */
+            basis: "COMMITTED_JOURNAL_THROUGH_EVALUATED_CURSOR";
+            /**
+             * From Day
+             * Format: date
+             */
+            from_day: string;
+            /**
+             * Incomplete Bars Skipped
+             * @description Committed bars without open/high/low/close, omitted from items
+             */
+            incomplete_bars_skipped: number;
+            /** Instrument Key */
+            instrument_key: string | null;
+            /**
+             * Interval
+             * @default PROVIDER_COMPLETED_BAR
+             * @constant
+             */
+            interval: "PROVIDER_COMPLETED_BAR";
+            /** Items */
+            items: components["schemas"]["OptionCandle"][];
+            /**
+             * Provenance
+             * @enum {string}
+             */
+            provenance: "SYNTHETIC" | "REAL_FEED";
+            /**
+             * Series
+             * @enum {string}
+             */
+            series: "SPOT" | "VIX";
+            /**
+             * To Day
+             * Format: date
+             */
+            to_day: string;
+            /**
+             * Trial Id
+             * Format: uuid
+             */
+            trial_id: string;
+            /** Truncated */
+            truncated: boolean;
+            /**
+             * Version
+             * @default stockbot.expanded-paper-api.v1
+             * @constant
+             */
+            version: "stockbot.expanded-paper-api.v1";
+        };
+        /** OptionCaptureGap */
+        OptionCaptureGap: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+            /** Sequence */
+            sequence: number;
+        } & {
+            [key: string]: unknown;
+        };
+        /** OptionCatalogue */
+        OptionCatalogue: {
+            /** Pending Decisions */
+            pending_decisions: components["schemas"]["OptionPendingDecision"][];
+            /** Reasons */
+            reasons: components["schemas"]["OptionReasonEntry"][];
+            /** Unknown Code Guidance */
+            unknown_code_guidance: string;
+            /**
+             * Version
+             * @default stockbot.expanded-paper-api.v1
+             * @constant
+             */
+            version: "stockbot.expanded-paper-api.v1";
         };
         /** OptionClosedResult */
         OptionClosedResult: {
@@ -714,22 +1117,74 @@ export interface components {
             /** Skip Reason */
             skip_reason: string | null;
         };
+        /** OptionDecision */
+        OptionDecision: {
+            /**
+             * Available At
+             * Format: date-time
+             * @description When the deciding input became available
+             */
+            available_at: string;
+            /** Code Digest */
+            code_digest: string;
+            /** Feature References */
+            feature_references: {
+                [key: string]: unknown;
+            };
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Input References */
+            input_references: {
+                [key: string]: unknown;
+            };
+            /** Ordinal */
+            ordinal: number;
+            /** Outputs */
+            outputs: {
+                [key: string]: unknown;
+            };
+            /** Policy Digest */
+            policy_digest: string | null;
+            /**
+             * Reasons
+             * @description Reason codes; see GET /option-trials/catalogue
+             */
+            reasons: string[];
+            /** Source Sequence */
+            source_sequence: number;
+            /** Type */
+            type: string;
+        };
+        /** OptionDecisionCursor */
+        OptionDecisionCursor: {
+            /** After Ordinal */
+            after_ordinal: number;
+            /** After Sequence */
+            after_sequence: number;
+        };
         /** OptionDecisionPage */
         OptionDecisionPage: {
             /** Items */
-            items: {
-                [key: string]: unknown;
-            }[];
-            /** Next Cursor */
-            next_cursor: {
-                [key: string]: number;
-            } | null;
+            items: components["schemas"]["OptionDecision"][];
+            next_cursor: components["schemas"]["OptionDecisionCursor"] | null;
             /**
              * Version
              * @default stockbot.expanded-paper-api.v1
              * @constant
              */
             version: "stockbot.expanded-paper-api.v1";
+        };
+        /** OptionDistribution */
+        OptionDistribution: {
+            /** Max */
+            max: string;
+            /** Median */
+            median: string;
+            /** Min */
+            min: string;
         };
         /** OptionDraftCreate */
         OptionDraftCreate: {
@@ -810,6 +1265,13 @@ export interface components {
              */
             version: "stockbot.expanded-paper-api.v1";
         };
+        /** OptionEntryDelay */
+        OptionEntryDelay: {
+            /** Trigger To Fill Seconds */
+            trigger_to_fill_seconds: string;
+            /** Trigger To First Qualified Seconds */
+            trigger_to_first_qualified_seconds: string;
+        };
         /** OptionFeedStatus */
         OptionFeedStatus: {
             /**
@@ -858,6 +1320,58 @@ export interface components {
              */
             version: "stockbot.expanded-paper-api.v1";
         };
+        /** OptionFillRecord */
+        OptionFillRecord: {
+            /** Book Sequence */
+            book_sequence: number;
+            /**
+             * Filled At
+             * Format: date-time
+             */
+            filled_at: string;
+            /** Instrument Key */
+            instrument_key: string;
+            /**
+             * Intent Id
+             * Format: uuid
+             */
+            intent_id: string;
+            /** Leg Ordinal */
+            leg_ordinal: number;
+            /**
+             * Observed At
+             * Format: date-time
+             */
+            observed_at: string;
+            /** Price */
+            price: string;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "BUY" | "SELL";
+            /** Simulator Version */
+            simulator_version: string;
+            /**
+             * Stream Id
+             * Format: uuid
+             */
+            stream_id: string;
+            /** Units */
+            units: number;
+        } & {
+            [key: string]: unknown;
+        };
         /** OptionFinancialReport */
         OptionFinancialReport: {
             /** Account Initialized */
@@ -875,21 +1389,15 @@ export interface components {
             /** Equity */
             equity?: null;
             /** Fills */
-            fills: {
-                [key: string]: unknown;
-            }[];
+            fills: components["schemas"]["OptionFillRecord"][];
             /** Held Entry Cash */
             held_entry_cash: string;
             /** Ledger */
-            ledger: {
-                [key: string]: unknown;
-            }[];
+            ledger: components["schemas"]["OptionLedgerRecord"][];
             /** Official Settlement Count */
             official_settlement_count: number;
             /** Positions */
-            positions: {
-                [key: string]: unknown;
-            }[];
+            positions: components["schemas"]["OptionPositionRecord"][];
             /** Quote Closed Count */
             quote_closed_count: number;
             /** Realized Fees */
@@ -904,9 +1412,7 @@ export interface components {
              */
             reconciliation: "MATCHED" | "NOT_STARTED";
             /** Settlements */
-            settlements: {
-                [key: string]: unknown;
-            }[];
+            settlements: components["schemas"]["OptionSettlementRecord"][];
             /** Starting Capital */
             starting_capital: string;
             trial: components["schemas"]["OptionTrialSummary"];
@@ -929,6 +1435,7 @@ export interface components {
             /**
              * Available At
              * Format: date-time
+             * @description When the deciding input became available
              */
             available_at: string;
             /** Code Digest */
@@ -954,12 +1461,40 @@ export interface components {
             };
             /** Policy Digest */
             policy_digest: string | null;
-            /** Reasons */
+            /**
+             * Reasons
+             * @description Reason codes; see GET /option-trials/catalogue
+             */
             reasons: string[];
             /** Source Sequence */
             source_sequence: number;
             /** Type */
             type: string;
+        };
+        /** OptionLedgerRecord */
+        OptionLedgerRecord: {
+            /** Amount */
+            amount: string;
+            /** Intent Id */
+            intent_id: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "CASH_FLOW" | "FEE";
+            /** Ordinal */
+            ordinal: number;
+            /** Sequence */
+            sequence: number;
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /** Settlement Id */
+            settlement_id?: string | null;
+        } & {
+            [key: string]: unknown;
         };
         /**
          * OptionLeg
@@ -989,6 +1524,53 @@ export interface components {
             /** Tick Size */
             tick_size: string;
         };
+        /** OptionMeasurement */
+        OptionMeasurement: {
+            /**
+             * Books
+             * @description Keyed by instrument key
+             */
+            books: {
+                [key: string]: components["schemas"]["OptionBookMeasurement"];
+            };
+            /** Capture Gaps */
+            capture_gaps: components["schemas"]["OptionCaptureGap"][];
+            /**
+             * Coverage
+             * @constant
+             */
+            coverage: "OBSERVED_COMMITTED_INPUTS_ONLY";
+            /**
+             * Execution Qualification Evaluated
+             * @default false
+             * @constant
+             */
+            execution_qualification_evaluated: false;
+            /** Keys Without Book Updates */
+            keys_without_book_updates: string[];
+            /** Observed Day Count */
+            observed_day_count: number;
+            /** Observed Ist Days */
+            observed_ist_days: string[];
+            /**
+             * Policy Acceptance
+             * @constant
+             */
+            policy_acceptance: "PARTNER_REVIEW_REQUIRED";
+            /** Quote Max Age Ms Provisional */
+            quote_max_age_ms_provisional: number;
+            /** Rows Examined */
+            rows_examined: number;
+            /** Scoped Keys */
+            scoped_keys: string[];
+            /**
+             * Unobserved Minutes
+             * @constant
+             */
+            unobserved_minutes: "NOT_ASSUMED_COVERED";
+        } & {
+            [key: string]: unknown;
+        };
         /** OptionMeasurementReport */
         OptionMeasurementReport: {
             /** Checkpoint At */
@@ -998,10 +1580,7 @@ export interface components {
              * Format: date
              */
             from_day: string;
-            /** Measurement */
-            measurement: {
-                [key: string]: unknown;
-            };
+            measurement: components["schemas"]["OptionMeasurement"];
             /**
              * To Day
              * Format: date
@@ -1042,6 +1621,20 @@ export interface components {
             strike: string;
             /** Trial Ids */
             trial_ids: string[];
+        };
+        /** OptionPendingDecision */
+        OptionPendingDecision: {
+            /** Affects */
+            affects: string;
+            /** Id */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "AWAITING_PARTNER" | "RESOLVED";
+            /** Title */
+            title: string;
         };
         /** OptionPeriodAmounts */
         OptionPeriodAmounts: {
@@ -1150,6 +1743,49 @@ export interface components {
              */
             version: "stockbot.expanded-paper-api.v1";
         };
+        /** OptionPolicyCandidate */
+        OptionPolicyCandidate: {
+            /**
+             * Approval At
+             * Format: date-time
+             */
+            approval_at: string;
+            /** Approval Identity */
+            approval_identity: string;
+            /** Body Hash */
+            body_hash: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Version */
+            version: string;
+        };
+        /** OptionPolicyCandidates */
+        OptionPolicyCandidates: {
+            /**
+             * Basis
+             * @default APPROVED_REAL_POLICIES_PASSING_DRAFT_CHECKS
+             * @constant
+             */
+            basis: "APPROVED_REAL_POLICIES_PASSING_DRAFT_CHECKS";
+            /** Calendar */
+            calendar: components["schemas"]["OptionPolicyCandidate"][];
+            /** Feature */
+            feature: components["schemas"]["OptionPolicyCandidate"][];
+            /** Instrument Manifest */
+            instrument_manifest: components["schemas"]["OptionPolicyCandidate"][];
+            /** Paper */
+            paper: components["schemas"]["OptionPolicyCandidate"][];
+            /**
+             * Selection
+             * @description feature_policy_id, calendar_policy_id, instrument_manifest_id and paper_policy_id when exactly one candidate exists for every kind; otherwise null and the operator chooses. Draft creation revalidates the chosen identities.
+             */
+            selection: {
+                [key: string]: string;
+            } | null;
+        };
         /**
          * OptionPosition
          * @description Current position projection; fills/accounting remain the executor's responsibility.
@@ -1162,6 +1798,49 @@ export interface components {
              */
             id: string;
             status: components["schemas"]["PositionStatus"];
+        };
+        /** OptionPositionRecord */
+        OptionPositionRecord: {
+            /**
+             * Entry Intent Id
+             * Format: uuid
+             */
+            entry_intent_id: string;
+            /** Exit Intent Id */
+            exit_intent_id: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Realized Gross */
+            realized_gross: string | null;
+            /** Realized Net */
+            realized_net: string | null;
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /** Settlement Id */
+            settlement_id?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "OPEN" | "CLOSED" | "UNRESOLVED";
+        } & {
+            [key: string]: unknown;
+        };
+        /** OptionPreExecutionSkip */
+        OptionPreExecutionSkip: {
+            /** Reason */
+            reason: string;
+            /**
+             * Trial Id
+             * Format: uuid
+             */
+            trial_id: string;
         };
         /** OptionPreflightBody */
         OptionPreflightBody: {
@@ -1184,6 +1863,21 @@ export interface components {
              */
             shadow: boolean;
         };
+        /** OptionPreflightReadiness */
+        OptionPreflightReadiness: {
+            /** Blocking */
+            blocking: string[];
+            /**
+             * Deferred To Start
+             * @description Checks that can only run at capture-time admission
+             */
+            deferred_to_start: string[];
+            /**
+             * Eligible
+             * @description True when no blocking check remains. START is still revalidated against the committed capture, so this is not a start authorization.
+             */
+            eligible: boolean;
+        };
         /** OptionPreflightResult */
         OptionPreflightResult: {
             /**
@@ -1195,12 +1889,14 @@ export interface components {
             blockers: string[];
             /**
              * Can Create
+             * @description Deprecated; always false. Read readiness.eligible.
              * @default false
              * @constant
              */
             can_create: false;
             /**
              * Can Start
+             * @description Deprecated; always false. Read readiness.eligible.
              * @default false
              * @constant
              */
@@ -1215,6 +1911,7 @@ export interface components {
             existing_cycle_trial_id: string | null;
             /** Next Entry At */
             next_entry_at: string | null;
+            policy_candidates: components["schemas"]["OptionPolicyCandidates"];
             /** Preparation Current */
             preparation_current: boolean;
             /**
@@ -1229,6 +1926,7 @@ export interface components {
              * Format: uuid
              */
             preparation_id: string;
+            readiness: components["schemas"]["OptionPreflightReadiness"];
             /** Scheduled Actions */
             scheduled_actions: components["schemas"]["OptionScheduledAction"][];
             scope: components["schemas"]["StrategyScope"];
@@ -1255,15 +1953,74 @@ export interface components {
              */
             day: string;
             /** Items */
-            items: {
-                [key: string]: unknown;
-            }[];
+            items: components["schemas"]["OptionPreparationSummary"][];
             /**
              * Version
              * @default stockbot.expanded-paper-api.v1
              * @constant
              */
             version: "stockbot.expanded-paper-api.v1";
+        };
+        /** OptionPreparationSummary */
+        OptionPreparationSummary: {
+            /** Blockers */
+            blockers: string[];
+            /** Body Hash */
+            body_hash: string;
+            /** Data Prepared */
+            data_prepared: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            index: components["schemas"]["OptionIndex"];
+            /** Official Close History Imported */
+            official_close_history_imported: boolean;
+            /**
+             * Option Books Verified
+             * @default false
+             * @constant
+             */
+            option_books_verified: false;
+            /** Owner */
+            owner: string;
+            /**
+             * Prepared At
+             * Format: date-time
+             */
+            prepared_at: string;
+            /** Required Instruments */
+            required_instruments: number;
+            /** Scheduled Actions */
+            scheduled_actions: number;
+            /**
+             * Session Date
+             * Format: date
+             */
+            session_date: string;
+            /**
+             * Strategy Activation
+             * @default false
+             * @constant
+             */
+            strategy_activation: false;
+            /** Subscription Cap */
+            subscription_cap: number;
+        } & {
+            [key: string]: unknown;
+        };
+        /** OptionReasonEntry */
+        OptionReasonEntry: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "ENTRY" | "SKIP" | "EXIT" | "SETTLEMENT" | "FEED" | "OPERATOR" | "RUNTIME" | "BLOCKED" | "PREFLIGHT";
+            /** Code */
+            code: string;
+            /** Summary */
+            summary: string;
         };
         /** OptionScheduleStatus */
         OptionScheduleStatus: {
@@ -1308,6 +2065,50 @@ export interface components {
             kind: string;
             /** Skip Reason */
             skip_reason: string | null;
+        };
+        /** OptionSettlementRecord */
+        OptionSettlementRecord: {
+            /**
+             * Applied At
+             * Format: date-time
+             */
+            applied_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Input Sequence */
+            input_sequence: number;
+            /**
+             * Position Id
+             * Format: uuid
+             */
+            position_id: string;
+            /**
+             * Publication Id
+             * Format: uuid
+             */
+            publication_id: string;
+            /**
+             * Result
+             * @description Settlement result including official evidence
+             */
+            result: {
+                [key: string]: unknown;
+            };
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /**
+             * Stream Id
+             * Format: uuid
+             */
+            stream_id: string;
+        } & {
+            [key: string]: unknown;
         };
         /** OptionSetup */
         OptionSetup: {
@@ -1448,6 +2249,12 @@ export interface components {
             definition_hash: string;
             /** Fixture Only */
             fixture_only: boolean;
+            /**
+             * Provenance
+             * @description SYNTHETIC for controlled fixture sessions, REAL_FEED for sessions bound to provider capture. Replays are read-only diagnostics and are never saved as sessions.
+             * @enum {string}
+             */
+            provenance: "SYNTHETIC" | "REAL_FEED";
             /** Reason */
             reason: string | null;
             /** Revision */
@@ -1641,6 +2448,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OptionDraftReceipt"];
+                };
+            };
+            /** @description A valid local session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Owned expanded trial or command was not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Saved state, revision, idempotency or feature gate conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request validation failed. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reason_catalogue_api_v1_option_trials_catalogue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionCatalogue"];
                 };
             };
             /** @description A valid local session is required */
@@ -2203,6 +3069,71 @@ export interface operations {
                 };
                 content: {
                     "text/csv": string;
+                };
+            };
+            /** @description A valid local session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Owned expanded trial or command was not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Saved state, revision, idempotency or feature gate conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request validation failed. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    candles_api_v1_option_trials__trial_id__candles_get: {
+        parameters: {
+            query: {
+                from_day: string;
+                to_day: string;
+                series?: "SPOT" | "VIX";
+            };
+            header?: never;
+            path: {
+                trial_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionCandlePage"];
                 };
             };
             /** @description A valid local session is required */

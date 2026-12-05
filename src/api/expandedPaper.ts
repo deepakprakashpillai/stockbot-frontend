@@ -30,25 +30,15 @@ export type VersionView = S["OptionVersionView"];
 export type ExecutionStatus = S["OptionTrialDetail"]["execution_status"];
 export type GroupBy = S["OptionComparisonBody"]["group_by"];
 
-/** The contract publishes these payloads as open objects. */
 export type OpenObject = Record<string, unknown>;
-export type DecisionRow = OpenObject & {
-  id: string;
-  type: string;
-  reasons: string[];
-  source_sequence: number;
-  ordinal: number;
-  outputs?: OpenObject;
-};
-export type PreparationRow = {
-  id: string;
-  index: OptionIndex;
-  session_date: string;
-  prepared_at?: string;
-  data_prepared: boolean;
-  blockers: string[];
-  body_hash?: string;
-};
+export type DecisionRow = S["OptionDecision"];
+export type PreparationRow = S["OptionPreparationSummary"];
+export type AuditEvent = S["OptionAuditEvent"];
+export type FillRecord = S["OptionFillRecord"];
+export type Catalogue = S["OptionCatalogue"];
+export type CandlePage = S["OptionCandlePage"];
+export type Candle = S["OptionCandle"];
+export type PolicyCandidate = S["OptionPolicyCandidate"];
 
 export class ExpandedApiError extends Error {
   constructor(
@@ -159,12 +149,18 @@ export const listSetups = (index: OptionIndex) =>
   );
 
 export const listPreparations = (day?: string) =>
-  call<S["OptionPreparationPage"]>("/preparations", { query: { day } }).then(
-    (page) => ({
-      ...page,
-      items: page.items as unknown as PreparationRow[],
-    }),
-  );
+  call<S["OptionPreparationPage"]>("/preparations", { query: { day } });
+
+export const getCatalogue = () => call<Catalogue>("/catalogue");
+export const getCandles = (
+  trialId: string,
+  fromDay: string,
+  toDay: string,
+  series: "SPOT" | "VIX" = "SPOT",
+) =>
+  call<CandlePage>(`/${trialId}/candles`, {
+    query: { from_day: fromDay, to_day: toDay, series },
+  });
 
 export const preflight = (body: PreflightBody) =>
   call<PreflightResult>("/preflight", { body });
@@ -220,14 +216,14 @@ export async function listDecisions(trialId: string, keep = 100) {
         },
       },
     );
-    rows.push(...(page.items as DecisionRow[]));
+    rows.push(...page.items);
     cursor = page.next_cursor;
   } while (cursor);
   return rows.slice(-keep).reverse();
 }
 
 export async function listEvents(trialId: string, keep = 100) {
-  const rows: OpenObject[] = [];
+  const rows: AuditEvent[] = [];
   let after: number | null = null;
   do {
     const page: S["OptionAuditPage"] = await call<S["OptionAuditPage"]>(

@@ -47,7 +47,7 @@ const expanded = JSON.parse(
 );
 if (
   expandedChecksum !== expandedPinned ||
-  Object.keys(expanded.paths).length !== 20 ||
+  Object.keys(expanded.paths).length !== 22 ||
   !Object.keys(expanded.paths).every((path) =>
     path.startsWith("/api/v1/option-trials"),
   )

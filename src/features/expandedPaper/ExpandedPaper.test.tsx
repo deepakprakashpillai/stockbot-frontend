@@ -12,6 +12,9 @@ import type { ExecutionStatus } from "@/api/expandedPaper";
 import { ExpandedPaper } from "./ExpandedPaper";
 import {
   TRIAL_ID,
+  candlePage,
+  catalogue,
+  preflightResult,
   comparison,
   financial,
   periodReport,
@@ -25,6 +28,16 @@ let calls: Call[];
 let execution: ExecutionStatus;
 let statusFails: boolean;
 let trials = [trial()];
+let prepared = false;
+let preflightSelection = true;
+let candleResponse = candlePage();
+const preparation = {
+  id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  index: "NIFTY",
+  session_date: "2026-12-05",
+  data_prepared: true,
+  blockers: [],
+};
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -38,8 +51,17 @@ function backend(url: string) {
     return json({
       items: path.includes("index=NIFTY") ? setups() : [],
     });
+  if (path.startsWith("/catalogue")) return json(catalogue());
   if (path.startsWith("/preparations"))
-    return json({ items: [], day: "x", as_of: "x" });
+    return json({
+      items: prepared ? [preparation] : [],
+      day: "x",
+      as_of: "x",
+    });
+  if (path.startsWith("/preflight"))
+    return json(preflightResult({}, !!preflightSelection));
+  if (path.startsWith("/versions")) return json({ id: "v1" }, 201);
+  if (path.startsWith(`/${TRIAL_ID}/candles`)) return json(candleResponse);
   if (path.startsWith(`/${TRIAL_ID}/status`))
     return statusFails
       ? json({ error: { message: "Backend unavailable" } }, 500)
@@ -109,6 +131,9 @@ beforeEach(() => {
   execution = "WAITING";
   statusFails = false;
   trials = [trial()];
+  prepared = false;
+  preflightSelection = true;
+  candleResponse = candlePage();
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -137,7 +162,7 @@ it.each([
     (await screen.findAllByText(label, { selector: "span" })).length,
   ).toBeGreaterThan(0);
   if (state === "SKIPPED")
-    expect(await screen.findByText(/market was flat/)).toBeTruthy();
+    expect(await screen.findAllByText(/market was flat/)).toBeTruthy();
   if (state === "OPEN")
     expect((await screen.findAllByText(/102.50/)).length).toBeGreaterThan(0);
 });
@@ -146,6 +171,7 @@ it("restores the saved session after the browser is reopened", async () => {
   const other = trial({
     trial_id: "77777777-7777-4777-8777-777777777777",
     fixture_only: true,
+    provenance: "SYNTHETIC",
     scope: { ...trial().scope, model: "MODEL5", configuration: "5A" },
   });
   trials = [other, trial()];
@@ -173,11 +199,11 @@ it("shows blocked setups as blocked and never offers to start them", async () =>
   renderPage("/paper/models?tab=setup");
   const model4 = await screen.findByTestId("setup-MODEL4-NIFTY");
   expect(model4.textContent).toContain("Blocked");
-  expect(model4.textContent).toContain("D01, D04");
+  expect(model4.textContent).toContain("D01 (Model 4 stop policy)");
   expect(model4.querySelector("button")).toBeNull();
   const model5 = screen.getByTestId("setup-MODEL5-NIFTY");
   expect(model5.textContent).toContain("Blocked");
-  expect(model5.textContent).toContain("D03");
+  expect(model5.textContent).toContain("Missing wing substitution");
   expect(screen.getByTestId("setup-MODEL6-NIFTY").textContent).toContain(
     "Available",
   );
@@ -274,3 +300,61 @@ it("resumes an interrupted operator request after a reload using its saved key",
     (post.init?.headers as Record<string, string>)["Idempotency-Key"],
   ).toBe("saved-key-1");
 }, 10000);
+
+it("pre-fills approved policies from the backend selection and starts only when eligible", async () => {
+  prepared = true;
+  renderPage("/paper/models?tab=setup");
+  fireEvent.click(await screen.findByRole("button", { name: "6A" }));
+  await screen.findByText(/Prepared for 2026-12-05/);
+  fireEvent.change(screen.getByLabelText("Expiry date"), {
+    target: { value: "2026-12-10" },
+  });
+  const start = screen.getByRole("button", { name: "Start paper session" });
+  expect(start.hasAttribute("disabled")).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Check readiness" }));
+  await screen.findByText("Eligible to start");
+  expect(screen.getByText(/Checked only at start/)).toBeTruthy();
+  expect(screen.getByText(/filled in/)).toBeTruthy();
+  const selects = screen
+    .getAllByRole("combobox")
+    .slice(-4) as HTMLSelectElement[];
+  expect(selects.map((s) => s.value)).toEqual([
+    "a1111111-1111-4111-8111-111111111111",
+    "a2222222-2222-4222-8222-222222222222",
+    "a3333333-3333-4333-8333-333333333333",
+    "a4444444-4444-4444-8444-444444444444",
+  ]);
+  await waitFor(() => expect(start.hasAttribute("disabled")).toBe(false));
+});
+
+it("asks the operator to choose when the backend gives no single selection", async () => {
+  prepared = true;
+  preflightSelection = false;
+  renderPage("/paper/models?tab=setup");
+  fireEvent.click(await screen.findByRole("button", { name: "6A" }));
+  await screen.findByText(/Prepared for/);
+  fireEvent.change(screen.getByLabelText("Expiry date"), {
+    target: { value: "2026-12-10" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Check readiness" }));
+  await screen.findByText(/Choose the approved policy/);
+  expect(
+    screen
+      .getByRole("button", { name: "Start paper session" })
+      .hasAttribute("disabled"),
+  ).toBe(true);
+});
+
+it("draws backend candles and reports skipped incomplete bars", async () => {
+  renderPage();
+  await screen.findByText(/2 incomplete bars skipped/);
+  expect(screen.getByRole("img", { name: /candlestick/ })).toBeTruthy();
+  const call = calls.find((c) => c.url.includes("/candles"))!;
+  expect(call.url).toContain("series=SPOT");
+});
+
+it("explains a session with no market preparation instead of charting", async () => {
+  candleResponse = candlePage({ instrument_key: null, items: [] });
+  renderPage();
+  await screen.findByText(/no market preparation/);
+});

@@ -6,11 +6,11 @@ import {
   listEvents,
   type DecisionRow,
   type FinancialReport,
-  type OpenObject,
-  type OptionIndex,
+  type AuditEvent,
   type StatusPanel,
 } from "@/api/expandedPaper";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useCatalogue } from "./useCatalogue";
 import { Controls } from "./Controls";
 import { SpotChart } from "./SpotChart";
 import { Alert, Empty, Metric, Pill, ProvenanceBadge } from "./parts";
@@ -24,12 +24,9 @@ import {
   indexLabel,
   modelLabel,
   moneyTone,
-  reasonText,
   reasonsText,
+  type ReasonLookup,
 } from "./presentation";
-
-const text = (value: unknown) =>
-  value === null || value === undefined || value === "" ? "—" : String(value);
 
 export function SessionPanel({
   trialId,
@@ -38,6 +35,7 @@ export function SessionPanel({
   trialId: string;
   operation: OperationState;
 }) {
+  const { reason } = useCatalogue();
   const status = useQuery({
     queryKey: ["expanded", "status", trialId],
     queryFn: () => getStatus(trialId),
@@ -84,7 +82,7 @@ export function SessionPanel({
           {modelLabel(trial.scope.model)} {trial.scope.configuration} ·{" "}
           {indexLabel(trial.scope.index)} · expiry {trial.scope.expiry}
         </h2>
-        <ProvenanceBadge trial={trial} />
+        <ProvenanceBadge provenance={trial.provenance} />
         {trial.scope.shadow && (
           <Pill tone="info">Shadow (comparison only)</Pill>
         )}
@@ -122,8 +120,8 @@ export function SessionPanel({
       </div>
 
       <div className="grid items-start gap-4 xl:grid-cols-2">
-        <DecisionCard panel={panel} />
-        <ScheduleCard panel={panel} />
+        <DecisionCard panel={panel} reason={reason} />
+        <ScheduleCard panel={panel} reason={reason} />
       </div>
 
       <div className="grid items-start gap-4 xl:grid-cols-2">
@@ -136,16 +134,16 @@ export function SessionPanel({
           <CardTitle>Spot candles</CardTitle>
         </CardHeader>
         <CardContent>
-          <SpotChart
-            index={trial.scope.index as OptionIndex}
-            fixture={trial.fixture_only}
-            keys={panel.feed.scoped_keys}
-          />
+          <SpotChart trialId={trialId} index={trial.scope.index} />
         </CardContent>
       </Card>
 
       <div className="grid items-start gap-4 xl:grid-cols-2">
-        <HistoryCard rows={decisions.data} loading={decisions.isLoading} />
+        <HistoryCard
+          rows={decisions.data}
+          loading={decisions.isLoading}
+          reason={reason}
+        />
         <EventsCard rows={events.data} loading={events.isLoading} />
       </div>
     </div>
@@ -174,7 +172,13 @@ function FeedMetric({ panel }: { panel: StatusPanel }) {
   );
 }
 
-function DecisionCard({ panel }: { panel: StatusPanel }) {
+function DecisionCard({
+  panel,
+  reason,
+}: {
+  panel: StatusPanel;
+  reason: ReasonLookup;
+}) {
   const d = panel.latest_decision;
   return (
     <Card>
@@ -190,7 +194,7 @@ function DecisionCard({ panel }: { panel: StatusPanel }) {
         ) : (
           <>
             <p className="font-medium">{humanize(d.type)}</p>
-            <p>{reasonsText(d.reasons)}</p>
+            <p>{reasonsText(d.reasons, reason)}</p>
             <p className="text-xs text-muted-foreground">
               Based on inputs available {formatTime(d.available_at)} · journal #
               {d.source_sequence}.{d.ordinal}
@@ -212,7 +216,13 @@ function DecisionCard({ panel }: { panel: StatusPanel }) {
   );
 }
 
-function ScheduleCard({ panel }: { panel: StatusPanel }) {
+function ScheduleCard({
+  panel,
+  reason,
+}: {
+  panel: StatusPanel;
+  reason: ReasonLookup;
+}) {
   const schedule = panel.schedule;
   return (
     <Card>
@@ -242,7 +252,7 @@ function ScheduleCard({ panel }: { panel: StatusPanel }) {
                 <li key={`${a.kind}-${a.at}-${i}`}>
                   {formatTime(a.at)} · {humanize(a.kind)}
                   {a.attempt > 1 ? ` (attempt ${a.attempt})` : ""}
-                  {a.skip_reason ? ` · ${reasonText(a.skip_reason)}` : ""}
+                  {a.skip_reason ? ` · ${reason(a.skip_reason)}` : ""}
                 </li>
               ))}
               {schedule.timers.map((t) => (
@@ -263,15 +273,6 @@ function ScheduleCard({ panel }: { panel: StatusPanel }) {
   );
 }
 
-type Fill = OpenObject & {
-  instrument_key?: string;
-  side?: string;
-  units?: number;
-  price?: string | number;
-  filled_at?: string;
-  intent_id?: string;
-};
-
 function PositionCard({
   panel,
   report,
@@ -281,7 +282,7 @@ function PositionCard({
 }) {
   const position = panel.detail.position;
   const pending = panel.detail.outstanding_request;
-  const fills = (report?.fills ?? []) as Fill[];
+  const fills = report?.fills ?? [];
   const legs = position?.basket.legs ?? pending?.basket.legs ?? [];
   return (
     <Card>
@@ -344,8 +345,8 @@ function PositionCard({
                             ? "Not filled"
                             : legFills.map((f, i) => (
                                 <div key={i}>
-                                  {text(f.side)} {text(f.units)} @{" "}
-                                  {formatMoney(f.price as string)} ·{" "}
+                                  {humanize(f.side)} {f.units} @{" "}
+                                  {formatMoney(f.price)} ·{" "}
                                   {formatTime(f.filled_at)}
                                 </div>
                               ))}
@@ -369,7 +370,7 @@ function PositionCard({
             <p className="font-medium">Official settlement</p>
             {report.settlements.map((s, i) => (
               <p key={i} className="text-xs text-muted-foreground">
-                Applied {formatTime(text(s.applied_at))}
+                Applied {formatTime(s.applied_at)}
               </p>
             ))}
           </div>
@@ -388,9 +389,11 @@ function PositionCard({
 function HistoryCard({
   rows,
   loading,
+  reason,
 }: {
   rows: DecisionRow[] | undefined;
   loading: boolean;
+  reason: ReasonLookup;
 }) {
   return (
     <Card>
@@ -407,7 +410,7 @@ function HistoryCard({
             <div key={d.id} className="border-l-2 border-primary/40 pl-3">
               <p className="text-sm font-medium">{humanize(d.type)}</p>
               <p className="text-xs text-muted-foreground">
-                {reasonsText(d.reasons)}
+                {reasonsText(d.reasons, reason)}
               </p>
               <p className="text-xs text-muted-foreground">
                 Journal #{d.source_sequence}.{d.ordinal}
@@ -424,7 +427,7 @@ function EventsCard({
   rows,
   loading,
 }: {
-  rows: OpenObject[] | undefined;
+  rows: AuditEvent[] | undefined;
   loading: boolean;
 }) {
   return (
@@ -438,19 +441,11 @@ function EventsCard({
         ) : !rows?.length ? (
           <Empty>No events yet.</Empty>
         ) : (
-          rows.map((event, i) => (
-            <div key={i} className="rounded border p-2">
-              <p className="font-medium">
-                {humanize(
-                  event.kind ?? event.event_type ?? event.action ?? "Event",
-                )}
-              </p>
+          rows.map((event) => (
+            <div key={event.sequence} className="rounded border p-2">
+              <p className="font-medium">{humanize(event.type)}</p>
               <p className="text-muted-foreground">
-                {formatTime(
-                  text(
-                    event.occurred_at ?? event.recorded_at ?? event.created_at,
-                  ),
-                )}
+                {formatTime(event.created_at)}
               </p>
             </div>
           ))

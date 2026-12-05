@@ -5,7 +5,6 @@ import {
   comparableWith,
   formatMoney,
   isAvailable,
-  reasonText,
   setupBlockers,
 } from "./presentation";
 import { setups, trial } from "./fixtures";
@@ -31,9 +30,9 @@ describe("setup availability", () => {
     expect(isAvailable(pendingDecision)).toBe(false);
   });
   it("explains each blocker", () => {
-    expect(setupBlockers(unregistered).join(" ")).toContain("D01, D04");
-    expect(setupBlockers(pendingDecision)).toEqual([
-      "Waiting on partner decision D03",
+    expect(setupBlockers(unregistered).join(" ")).toContain("D01; D04");
+    expect(setupBlockers(pendingDecision, (id) => `${id} (Wing)`)).toEqual([
+      "Waiting on partner decision D03 (Wing)",
     ]);
   });
 });
@@ -59,17 +58,15 @@ describe("outcomes and controls", () => {
     expect(allowedActions("PAUSED")).toContain("FLATTEN");
     expect(allowedActions("STOPPED")).toEqual([]);
   });
-  it("turns reason codes into readable text with a safe fallback", () => {
-    expect(reasonText("SKIP_FLAT")).toMatch(/flat/);
-    expect(reasonText("SOME_NEW_CODE")).toBe("Some new code");
-  });
 });
 
 describe("comparison scope", () => {
   it("never mixes indices or synthetic and real-feed sessions", () => {
     const a = trial();
     expect(comparableWith(a, trial())).toBe(true);
-    expect(comparableWith(a, trial({ fixture_only: true }))).toBe(false);
+    expect(
+      comparableWith(a, trial({ fixture_only: true, provenance: "SYNTHETIC" })),
+    ).toBe(false);
     expect(
       comparableWith(a, trial({ scope: { ...a.scope, index: "SENSEX" } })),
     ).toBe(false);

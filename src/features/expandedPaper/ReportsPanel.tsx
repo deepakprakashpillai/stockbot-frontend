@@ -434,7 +434,9 @@ function ComparisonResult({ report }: { report: ComparisonReport }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
-        <ProvenanceBadge trial={{ fixture_only: report.fixture_only }} />
+        <ProvenanceBadge
+          provenance={report.fixture_only ? "SYNTHETIC" : "REAL_FEED"}
+        />
         <Pill>Not a counted trial</Pill>
         <Pill>
           Historical baseline:{" "}
@@ -672,7 +674,7 @@ function AssessmentCard({
                 Live acceptance: {humanize(a.live_acceptance_status)}
               </Pill>
               <ProvenanceBadge
-                trial={{ fixture_only: a.fixture_only === true }}
+                provenance={a.fixture_only ? "SYNTHETIC" : "REAL_FEED"}
               />
             </div>
             <p className="text-xs text-muted-foreground">
