@@ -150,11 +150,6 @@ export const OUTCOMES: Record<
 
 /** Reason text comes from the backend catalogue; unknown codes show verbatim. */
 export type ReasonLookup = (code: string) => string;
-export const reasonsText = (
-  codes: string[] | undefined,
-  reason: ReasonLookup,
-) => (codes?.length ? codes.map(reason).join(" ") : "No reason recorded.");
-
 /** Codes that only record what would have happened; no trade was blocked. */
 export const LOGGED_ONLY_CODES = [
   "WOULD_PAUSE_DAILY",

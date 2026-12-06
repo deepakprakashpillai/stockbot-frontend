@@ -21,11 +21,8 @@ import {
   getLibrarySummary,
   listDatasets,
   preflightRange,
-  uploadDataset,
-  uploadDatasetVersion,
   type DatasetDetail,
   type DatasetSummary,
-  type DatasetVersion,
 } from "../../api/datasets";
 import {
   archiveAlgorithmVersion,
@@ -448,134 +445,6 @@ function DatasetInspector({
         )}
       </div>
     </aside>
-  );
-}
-
-export function UploadSlideover({
-  isOpen,
-  onClose,
-  selectedDataset,
-  onUploaded,
-}: {
-  isOpen: boolean;
-  onClose: () => void;
-  selectedDataset?: DatasetDetail;
-  onUploaded: (version: DatasetVersion) => void;
-}) {
-  const [asVersion, setAsVersion] = useState(false);
-  const upload = useMutation({
-    mutationFn: (input: {
-      name: string;
-      description: string;
-      source: string;
-      file: File;
-    }) =>
-      asVersion && selectedDataset
-        ? uploadDatasetVersion({ ...input, datasetId: selectedDataset.id })
-        : uploadDataset(input),
-    onSuccess: (result) => onUploaded(result.dataset_version),
-  });
-  useEffect(() => {
-    if (!selectedDataset) setAsVersion(false);
-  }, [selectedDataset]);
-  return (
-    <Slideover
-      isOpen={isOpen}
-      onClose={onClose}
-      title="Upload dataset"
-      size="wide"
-    >
-      <form
-        className="space-y-5"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const form = new FormData(event.currentTarget);
-          const file = form.get("file");
-          if (file instanceof File && file.size)
-            upload.mutate({
-              name: String(form.get("name")),
-              description: String(form.get("description") ?? ""),
-              source: String(form.get("source") ?? ""),
-              file,
-            });
-        }}
-      >
-        <div className="rounded-xl border border-brand/25 bg-brand/5 p-4">
-          <p className="m-0 text-xs font-semibold text-foreground">
-            Original files are preserved. Each accepted upload becomes an
-            immutable dataset version.
-          </p>
-          {selectedDataset && (
-            <label className="mt-3 flex items-center gap-2 text-sm text-muted">
-              <input
-                type="checkbox"
-                checked={asVersion}
-                onChange={(event) => setAsVersion(event.target.checked)}
-              />{" "}
-              Add as a new version of {selectedDataset.name}
-            </label>
-          )}
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="text-sm text-muted">
-            Name
-            <input
-              name="name"
-              required
-              defaultValue={
-                selectedDataset?.name ?? "NIFTY 50 five-minute candles"
-              }
-              className="mt-1 w-full rounded-lg border border-border bg-surface p-2.5 text-foreground"
-            />
-          </label>
-          <label className="text-sm text-muted">
-            Source
-            <input
-              name="source"
-              defaultValue={selectedDataset?.source ?? "Local research file"}
-              className="mt-1 w-full rounded-lg border border-border bg-surface p-2.5 text-foreground"
-            />
-          </label>
-          <label className="sm:col-span-2 text-sm text-muted">
-            Description
-            <textarea
-              name="description"
-              defaultValue={selectedDataset?.description ?? ""}
-              rows={3}
-              className="mt-1 w-full rounded-lg border border-border bg-surface p-2.5 text-foreground"
-            />
-          </label>
-          <label className="sm:col-span-2 text-sm text-muted">
-            CSV file
-            <input
-              name="file"
-              required
-              type="file"
-              accept=".csv,text/csv"
-              className="mt-1 block w-full text-sm text-muted file:mr-3 file:rounded-md file:border-0 file:bg-brand/10 file:px-3 file:py-2 file:font-semibold file:text-brand"
-            />
-          </label>
-        </div>
-        <button
-          className="rounded-lg bg-brand px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50"
-          disabled={upload.isPending}
-        >
-          {upload.isPending
-            ? "Uploading…"
-            : asVersion
-              ? "Upload immutable version"
-              : "Upload dataset"}
-        </button>
-        {upload.data && (
-          <p className="m-0 text-sm text-success">
-            {upload.data.duplicate
-              ? "Matching immutable version already exists."
-              : "Upload accepted; validation is now tracked in the inspector."}
-          </p>
-        )}
-        <ErrorText error={upload.error} />
-      </form>
-    </Slideover>
   );
 }
 

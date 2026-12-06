@@ -262,10 +262,6 @@ export function getAnalyticsDefinitions(runId: string) {
   );
 }
 
-export function listSignals(runId: string, cursor?: string, limit = 100) {
-  return listSignalsInRange(runId, cursor, limit);
-}
-
 export type RunTimeRangeFilters = {
   start?: string;
   end?: string;

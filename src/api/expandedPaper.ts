@@ -174,8 +174,6 @@ export const getCommand = (trialId: string, commandId: string) =>
   call<CommandReceipt>(`/${trialId}/commands/${commandId}`);
 export const getStatus = (trialId: string) =>
   call<StatusPanel>(`/${trialId}/status`);
-export const getFeed = (trialId: string) =>
-  call<FeedStatus>(`/${trialId}/feed`);
 export const getReport = (trialId: string) =>
   call<FinancialReport>(`/${trialId}/report`);
 export const getPeriodReport = (

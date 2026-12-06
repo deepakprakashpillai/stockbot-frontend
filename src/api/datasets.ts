@@ -154,15 +154,6 @@ export async function analyzeDatasetUpload(
   return body;
 }
 
-export function getDatasetUploadSession(sessionId: string) {
-  return checked(
-    apiClient.GET("/api/v1/dataset-upload-sessions/{session_id}", {
-      params: { path: { session_id: sessionId } },
-    }),
-    "Could not restore this upload preview.",
-  );
-}
-
 export function commitDatasetUploadSession(input: {
   sessionId: string;
   name: string;
@@ -198,71 +189,4 @@ export async function discardDatasetUploadSession(
       response.status,
     );
   }
-}
-
-export async function uploadDataset(input: {
-  name: string;
-  description: string;
-  source: string;
-  file: File;
-}): Promise<{ duplicate: boolean; dataset_version: DatasetVersion }> {
-  const form = new FormData();
-  form.append("name", input.name);
-  form.append("description", input.description);
-  form.append("source", input.source);
-  form.append("file", input.file);
-  const response = await authenticatedFetch(
-    `${getRuntimeConfig().apiBaseUrl}/api/v1/datasets`,
-    {
-      method: "POST",
-      credentials: "include",
-      body: form,
-    },
-  );
-  const body = (await response.json()) as
-    | { duplicate: boolean; dataset_version: DatasetVersion }
-    | { error?: { message?: string }; request_id?: string };
-  if (!response.ok || !("dataset_version" in body)) {
-    throw new ApiError(
-      "error" in body
-        ? (body.error?.message ?? "Dataset upload failed.")
-        : "Dataset upload failed.",
-      response.headers.get("X-Request-ID") ??
-        ("request_id" in body ? body.request_id : undefined),
-      response.status,
-    );
-  }
-  return body;
-}
-
-export async function uploadDatasetVersion(input: {
-  datasetId: string;
-  name: string;
-  description: string;
-  source: string;
-  file: File;
-}): Promise<{ duplicate: boolean; dataset_version: DatasetVersion }> {
-  const form = new FormData();
-  form.append("name", input.name);
-  form.append("description", input.description);
-  form.append("source", input.source);
-  form.append("file", input.file);
-  const response = await authenticatedFetch(
-    `${getRuntimeConfig().apiBaseUrl}/api/v1/datasets/${input.datasetId}/versions`,
-    { method: "POST", credentials: "include", body: form },
-  );
-  const body = (await response.json()) as
-    | { duplicate: boolean; dataset_version: DatasetVersion }
-    | { error?: { message?: string }; request_id?: string };
-  if (!response.ok || !("dataset_version" in body)) {
-    throw new ApiError(
-      "error" in body
-        ? (body.error?.message ?? "Dataset version upload failed.")
-        : "Dataset version upload failed.",
-      response.headers.get("X-Request-ID") ??
-        ("request_id" in body ? body.request_id : undefined),
-      response.status,
-    );
-  }
-  return body;
 }

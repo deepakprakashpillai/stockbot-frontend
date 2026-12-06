@@ -1,6 +1,6 @@
 # Expanded paper API: contract gaps
 
-Frontend pinned to contract **1.1.0** (SHA-256 `bd9c2384…9c0e`, 22 paths).
+Frontend pinned to contract **1.2.0** (SHA-256 `f0e3b691…73c4`, 22 paths).
 The backend was not edited. First recorded 5 December 2026 against 1.0.0.
 
 ## Closed by 1.1.0 (workarounds removed)
