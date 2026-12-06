@@ -35,7 +35,9 @@ describe("setup availability", () => {
     expect(isAvailable(scaled)).toBe(false);
   });
   it("explains each blocker", () => {
-    expect(setupBlockers(unregistered).join(" ")).toContain("Not implemented");
+    expect(setupBlockers(unregistered).join(" ")).toContain(
+      "Not available for this index yet",
+    );
     expect(setupBlockers(scaled)).toEqual([
       "Not available yet: waiting for BSE access and data checks",
     ]);

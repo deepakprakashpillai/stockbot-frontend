@@ -1,16 +1,15 @@
 import { useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import {
   listTrials,
   type OptionIndex,
   type OptionModel,
 } from "@/api/expandedPaper";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Alert, Empty } from "./parts";
+import { Empty } from "./parts";
+import { AlertsStrip } from "./AlertsStrip";
 import { OperationBanner } from "./OperationBanner";
-import { ReportsPanel } from "./ReportsPanel";
 import { SessionPanel } from "./SessionPanel";
 import { SetupPanel } from "./SetupPanel";
 import { useOperation } from "./useOperation";
@@ -37,7 +36,9 @@ export function ExpandedPaper() {
   const [params, setParams] = useSearchParams();
   const model = (params.get("model") ?? "") as OptionModel | "";
   const index = (params.get("index") ?? "") as OptionIndex | "";
-  const tab = params.get("tab") ?? "session";
+  // Older links used ?tab=setup for the start section.
+  const startRequested =
+    params.get("start") === "1" || params.get("tab") === "setup";
   const operation = useOperation();
 
   const trials = useQuery({
@@ -68,7 +69,8 @@ export function ExpandedPaper() {
       setParams(
         (p) => {
           p.set("session", createdId);
-          p.set("tab", "session");
+          p.delete("start");
+          p.delete("tab");
           return p;
         },
         { replace: true },
@@ -87,44 +89,43 @@ export function ExpandedPaper() {
     );
   }
 
+  // With no saved session there is nothing else to show, so open the start steps.
+  const showStart =
+    startRequested || (!trials.isLoading && sessions.length === 0);
+
   const real = sessions.filter((t) => provenanceOf(t) === "REAL_FEED");
   const synthetic = sessions.filter((t) => provenanceOf(t) === "SYNTHETIC");
 
   return (
     <div className="mx-auto w-full max-w-[1500px] space-y-4">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium tracking-wider text-muted-foreground">
-            EXPANDED MODELS
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-            Provisional paper simulation
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Simulated money only · no real orders · results are not counted as
-            an approved trial
-          </p>
-        </div>
-        <Button asChild variant="outline">
-          <Link to="/paper">Model 2 trial</Link>
-        </Button>
+      <header>
+        <h1 className="text-2xl font-semibold tracking-tight">Paper trading</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Pretend money only · no real orders · results are not counted as an
+          approved trial
+        </p>
       </header>
 
-      <div className="grid gap-2 text-xs sm:grid-cols-3">
-        {(["SYNTHETIC", "REAL_FEED"] as const).map((kind) => (
-          <p
-            key={kind}
-            className={`rounded-lg border p-2 ${PROVENANCE_TEXT[kind].className}`}
-          >
-            <strong>{PROVENANCE_TEXT[kind].label}.</strong>{" "}
-            {PROVENANCE_TEXT[kind].detail}
+      <details className="rounded-lg border p-2 text-xs">
+        <summary className="cursor-pointer font-medium">
+          What do the data labels mean?
+        </summary>
+        <div className="mt-2 grid gap-2 sm:grid-cols-3">
+          {(["SYNTHETIC", "REAL_FEED"] as const).map((kind) => (
+            <p
+              key={kind}
+              className={`rounded-lg border p-2 ${PROVENANCE_TEXT[kind].className}`}
+            >
+              <strong>{PROVENANCE_TEXT[kind].label}.</strong>{" "}
+              {PROVENANCE_TEXT[kind].detail}
+            </p>
+          ))}
+          <p className="rounded-lg border p-2">
+            <strong>Replay.</strong> Replays are not published here, so none
+            appear. Never mix a replay with a live result.
           </p>
-        ))}
-        <p className="rounded-lg border p-2">
-          <strong>Replay.</strong> Replays are not published by this API, so
-          none appear here. Never mix a replay with a live result.
-        </p>
-      </div>
+        </div>
+      </details>
 
       <div className="flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-sm">
@@ -187,42 +188,42 @@ export function ExpandedPaper() {
         </label>
       </div>
 
-      {trials.error && (
-        <Alert tone="bad">
-          {trials.error.message}
-          {trials.data ? " Showing the last saved list; it may be stale." : ""}
-        </Alert>
-      )}
+      <AlertsStrip
+        trialId={active?.trial_id}
+        listError={trials.error}
+        listIsStale={!!trials.data}
+      />
       <OperationBanner operation={operation} />
 
-      <Tabs value={tab} onValueChange={(v) => change("tab", v)}>
-        <TabsList>
-          <TabsTrigger value="session">Session</TabsTrigger>
-          <TabsTrigger value="setup">Start a session</TabsTrigger>
-          <TabsTrigger value="reports">Reports</TabsTrigger>
-        </TabsList>
-        <TabsContent value="session">
-          {active ? (
-            <SessionPanel
-              key={active.trial_id}
-              trialId={active.trial_id}
-              operation={operation}
-            />
-          ) : (
-            <Empty>
-              {trials.isLoading
-                ? "Loading saved sessions…"
-                : "No saved sessions match. Open “Start a session” to see what is available."}
-            </Empty>
-          )}
-        </TabsContent>
-        <TabsContent value="setup">
+      <section className="space-y-3" aria-label="Start a session">
+        {sessions.length > 0 && (
+          <Button
+            variant={showStart ? "secondary" : "default"}
+            aria-expanded={showStart}
+            onClick={() => change("start", showStart ? "" : "1")}
+          >
+            {showStart ? "Hide the start steps" : "Start a new session"}
+          </Button>
+        )}
+        {showStart && (
           <SetupPanel model={model} index={index} operation={operation} />
-        </TabsContent>
-        <TabsContent value="reports">
-          <ReportsPanel trial={active} trials={sessions} />
-        </TabsContent>
-      </Tabs>
+        )}
+      </section>
+
+      {active ? (
+        <SessionPanel
+          key={active.trial_id}
+          trialId={active.trial_id}
+          trials={sessions}
+          operation={operation}
+        />
+      ) : (
+        <Empty>
+          {trials.isLoading
+            ? "Loading saved sessions…"
+            : "No saved sessions match. Use the steps above to start one."}
+        </Empty>
+      )}
     </div>
   );
 }

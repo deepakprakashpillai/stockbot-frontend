@@ -106,7 +106,7 @@ export function ReasonList({
         const { tone, note } = reasonNotice(code);
         if (tone === "neutral")
           return (
-            <span key={code} className="block">
+            <span key={code} className="block" title={code}>
               {reason(code)}
             </span>
           );
@@ -114,6 +114,7 @@ export function ReasonList({
           <span
             key={code}
             data-testid={`reason-${code}`}
+            title={code}
             className={cn("block rounded border px-2 py-1", TONE_CLASS[tone])}
           >
             {reason(code)}

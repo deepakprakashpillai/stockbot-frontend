@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import {
   listPreparations,
@@ -23,7 +23,6 @@ import {
   indexLabel,
   isAvailable,
   modelLabel,
-  partnerDecisionsText,
   preflightText,
   setupBlockers,
   todayIst,
@@ -51,8 +50,6 @@ export function SetupPanel({
   const setups = setupQueries
     .flatMap((q) => q.data ?? [])
     .filter((s) => !model || s.model === model);
-  const { catalogue } = useCatalogue();
-  const decisionsText = partnerDecisionsText(catalogue?.pending_decisions);
   const loadError = setupQueries.find((q) => q.error)?.error;
   const loading = setupQueries.some((q) => q.isLoading);
   const [chosen, setChosen] = useState<{
@@ -68,7 +65,7 @@ export function SetupPanel({
     <div className="space-y-4">
       <Card>
         <CardHeader>
-          <CardTitle>Setup availability</CardTitle>
+          <CardTitle>1. Pick a model</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           {loadError && <Alert tone="bad">{loadError.message}</Alert>}
@@ -93,12 +90,9 @@ export function SetupPanel({
           {!loading && !setups.length && !loadError && (
             <Empty>No setups match these filters.</Empty>
           )}
-          {decisionsText && (
-            <p className="text-sm font-medium">{decisionsText}</p>
-          )}
           <p className="text-xs text-muted-foreground">
-            Blocked setups stay blocked until the backend registers them.
-            Nothing here makes a blocked setup startable.
+            Blocked models cannot be started yet. Use the Model and Index lists
+            above to narrow this list.
           </p>
         </CardContent>
       </Card>
@@ -168,8 +162,8 @@ function SetupCard({
       )}
       {setup.code_version && (
         <p className="mt-2 text-xs text-muted-foreground">
-          Code {setup.code_version}
-          {setup.policy_version ? ` · policy ${setup.policy_version}` : ""}
+          Version {setup.code_version}
+          {setup.policy_version ? ` · rules ${setup.policy_version}` : ""}
         </p>
       )}
     </div>
@@ -177,10 +171,10 @@ function SetupCard({
 }
 
 const KINDS = [
-  ["feature", "Feature policy", "feature_policy_id"],
-  ["calendar", "Calendar policy", "calendar_policy_id"],
-  ["instrument_manifest", "Instrument manifest", "instrument_manifest_id"],
-  ["paper", "Paper policy", "paper_policy_id"],
+  ["feature", "Signal rules", "feature_policy_id"],
+  ["calendar", "Trading calendar", "calendar_policy_id"],
+  ["instrument_manifest", "Instrument list", "instrument_manifest_id"],
+  ["paper", "Paper-trading rules", "paper_policy_id"],
 ] as const;
 type Kind = (typeof KINDS)[number][0];
 
@@ -223,6 +217,14 @@ function StartForm({
       setPicked({});
     },
   });
+  // The check is a cheap read-only call, so run it as soon as the choice is
+  // complete. The backend checks everything again when the session starts.
+  const canCheck = !!preparation && /^\d{4}-\d{2}-\d{2}$/.test(expiry);
+  const preparationId = preparation?.id;
+  useEffect(() => {
+    if (canCheck) check.mutate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canCheck, preparationId, expiry]);
   const candidates = result?.policy_candidates;
   // Chosen identity: the operator's choice, else the backend's unambiguous
   // selection. Manual paste is only a fallback when a kind has no candidates.
@@ -260,22 +262,22 @@ function StartForm({
     <Card>
       <CardHeader>
         <CardTitle>
-          Start {modelLabel(setup.model)} {configuration} ·{" "}
+          2. Expiry and check: {modelLabel(setup.model)} {configuration} ·{" "}
           {indexLabel(setup.index)}
           {shadow ? " (shadow)" : ""}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
         <div>
-          <p className="font-medium">1. Market inputs</p>
+          <p className="font-medium">Today&apos;s market data</p>
           <p className="text-muted-foreground">
             {preparations.error
               ? preparations.error.message
               : preparations.isLoading
                 ? "Checking…"
                 : preparation
-                  ? `Prepared for ${preparation.session_date}${preparation.data_prepared ? "." : " — some inputs are missing."}`
-                  : "No market inputs are prepared for today. An operator must prepare them on the backend first."}
+                  ? `Prepared for ${preparation.session_date}${preparation.data_prepared ? "." : " — some data is missing."}`
+                  : "No market data is prepared for today. An operator must prepare it first."}
           </p>
           {preparation?.blockers.map((b) => (
             <p key={b} className="text-xs">
@@ -307,21 +309,28 @@ function StartForm({
           </label>
         </div>
         <div className="space-y-2">
-          <p className="font-medium">2. Check readiness</p>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!preparation || !expiry || check.isPending}
-            onClick={() => check.mutate()}
-          >
-            {check.isPending ? "Checking…" : "Check readiness"}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-medium">
+              {check.isPending
+                ? "Checking…"
+                : result
+                  ? ready
+                    ? "Ready to start"
+                    : "Not ready"
+                  : "Pick an expiry date and the check runs by itself."}
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!preparation || !expiry || check.isPending}
+              onClick={() => check.mutate()}
+            >
+              Check again
+            </Button>
+          </div>
           {check.error && <Alert tone="bad">{check.error.message}</Alert>}
           {result && (
             <div className="rounded-lg border p-3">
-              <p className="font-medium">
-                {ready ? "Eligible to start" : "Blocked"}
-              </p>
               {result.readiness.blocking.map((b) => (
                 <p key={b} className="mt-1">
                   {preflightText(b, reason)}
@@ -329,25 +338,25 @@ function StartForm({
               ))}
               {result.unresolved_trial_id && (
                 <p className="mt-1 text-xs">
-                  An unresolved session blocks this scope.
+                  An unresolved session blocks this model and index.
                 </p>
               )}
               {result.existing_cycle_trial_id && (
                 <p className="mt-1 text-xs">
-                  A session already exists for this cycle.
+                  A session already exists for this expiry.
                 </p>
               )}
               {result.readiness.deferred_to_start.length > 0 && (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Checked only at start:{" "}
+                  Will be checked when you start:{" "}
                   {result.readiness.deferred_to_start
                     .map((c) => preflightText(c, reason))
                     .join(" ")}
                 </p>
               )}
               <p className="mt-1 text-xs text-muted-foreground">
-                Next entry: {formatTime(result.next_entry_at)}. Eligible does
-                not authorize a start; the backend checks again at every step.
+                Next entry: {formatTime(result.next_entry_at)}. Ready means the
+                checks passed just now; they run again when you start.
               </p>
               {result.scheduled_actions.length > 0 && (
                 <ul className="mt-1 text-xs text-muted-foreground">
@@ -364,11 +373,11 @@ function StartForm({
         </div>
         {result && candidates && (
           <div className="space-y-2">
-            <p className="font-medium">3. Approved policies</p>
+            <p className="font-medium">3. Approved rules and start</p>
             <p className="text-xs text-muted-foreground">
               {candidates.selection
-                ? "One approved policy exists for each kind, so they are filled in."
-                : "Choose the approved policy for each kind."}
+                ? "Only one approved choice exists for each item, so they are filled in."
+                : "Choose the approved rules for each item."}
             </p>
             <div className="grid gap-2 sm:grid-cols-2">
               {KINDS.map(([kind, title, fieldName]) => (
@@ -384,7 +393,7 @@ function StartForm({
           </div>
         )}
         <div className="space-y-2">
-          <p className="font-medium">4. Start</p>
+          {!(result && candidates) && <p className="font-medium">3. Start</p>}
           <Button
             disabled={
               !ready ||
@@ -398,8 +407,8 @@ function StartForm({
             Start paper session
           </Button>
           <p className="text-xs text-muted-foreground">
-            Creates a saved session and queues the start. Pretend money only; no
-            real orders. Closing this page does not stop it.
+            Creates a saved session and starts it. Pretend money only; no real
+            orders. Closing this page does not stop it.
           </p>
         </div>
       </CardContent>
@@ -423,7 +432,7 @@ function PolicyChoice({
     // Fallback only: the backend found no approved candidate for this kind.
     return (
       <label className="grid gap-1">
-        {title} (none approved — paste an ID)
+        {title} (none approved — enter its ID)
         <input
           className={`${field} font-mono text-xs`}
           value={value}

@@ -223,7 +223,6 @@ it("keeps the last good data and labels it stale when a refresh fails", async ()
   renderPage();
   await screen.findByText("Waiting", { selector: "span" });
   statusFails = true;
-  fireEvent.click(screen.getByRole("tab", { name: "Session" }));
   await waitFor(
     () => expect(screen.queryByText(/may be stale/)).not.toBeNull(),
     { timeout: 6000 },
@@ -248,7 +247,7 @@ it("shows blocked setups as blocked and never offers to start them", async () =>
 });
 
 it("shows that all partner decisions are answered", async () => {
-  renderPage("/paper/models?tab=setup");
+  renderPage();
   await screen.findByText("Partner decisions: all answered (5 Dec 2026)");
   expect(screen.queryByText(/awaiting/i)).toBeNull();
 });
@@ -262,7 +261,6 @@ it("presents the scaled-feed preflight code as not available yet", async () => {
   fireEvent.change(screen.getByLabelText("Expiry date"), {
     target: { value: "2026-12-10" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Check readiness" }));
   await screen.findByText(
     "Not available yet: waiting for BSE access and data checks",
   );
@@ -303,8 +301,8 @@ it("shows open margin for all models, with estimated basis and missing count", a
   renderPage();
   const panel = await screen.findByTestId("open-margin");
   await waitFor(() => expect(panel.textContent).toContain("₹1,50,000.00"));
-  expect(panel.textContent).toContain("Open margin (all models)");
-  expect(panel.textContent).toContain("Basis: estimated");
+  expect(panel.textContent).toContain("Margin in use (all models)");
+  expect(panel.textContent).toContain("How it is measured: estimated");
   expect(panel.textContent).toContain("1 without a margin figure");
   expect(panel.textContent).not.toContain("ASSUMED");
 });
@@ -318,7 +316,7 @@ it("handles a report without open margin", async () => {
 it("explains when no market inputs are prepared and blocks starting", async () => {
   renderPage("/paper/models?tab=setup");
   fireEvent.click(await screen.findByRole("button", { name: "6A" }));
-  await screen.findByText(/No market inputs are prepared for today/);
+  await screen.findByText(/No market data is prepared for today/);
   expect(
     screen
       .getByRole("button", { name: "Start paper session" })
@@ -326,7 +324,7 @@ it("explains when no market inputs are prepared and blocks starting", async () =
   ).toBe(true);
   expect(
     screen
-      .getByRole("button", { name: "Check readiness" })
+      .getByRole("button", { name: "Check again" })
       .hasAttribute("disabled"),
   ).toBe(true);
 });
@@ -334,13 +332,19 @@ it("explains when no market inputs are prepared and blocks starting", async () =
 it("confirms flatten, sends the revision with an idempotency key and reports the result", async () => {
   execution = "OPEN";
   renderPage();
-  fireEvent.click(await screen.findByRole("button", { name: "Flatten" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Close position" }),
+  );
   expect(screen.getByRole("alertdialog").textContent).toContain(
     "completes separately",
   );
   expect(calls.some((c) => c.url.endsWith("/commands"))).toBe(false);
-  fireEvent.click(screen.getByRole("button", { name: /Confirm flatten/ }));
-  await screen.findByText(/Flatten applied/, undefined, { timeout: 4000 });
+  fireEvent.click(
+    screen.getByRole("button", { name: /Confirm: close position/ }),
+  );
+  await screen.findByText(/Close position applied/, undefined, {
+    timeout: 4000,
+  });
   const post = calls.find(
     (c) => c.url.endsWith("/commands") && c.init?.method === "POST",
   )!;
@@ -363,8 +367,9 @@ it("shows period, comparison and assessment reports with their caveats", async (
       scope: { ...trial().scope, shadow: true, configuration: "6B" },
     }),
   ];
-  renderPage("/paper/models?tab=reports");
+  renderPage();
   await screen.findByText("2026-12-04");
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Evaluation" }));
   const boxes = await screen.findAllByRole("checkbox");
   fireEvent.click(boxes[0]);
   fireEvent.click(boxes[1]);
@@ -379,7 +384,7 @@ it("shows period, comparison and assessment reports with their caveats", async (
 
   fireEvent.click(screen.getAllByRole("button", { name: /Assess/ })[0]);
   await screen.findByText("Criteria not met");
-  expect(screen.getByText("Counted trial: false")).toBeTruthy();
+  expect(screen.getByText("Counted trial: No")).toBeTruthy();
   expect(screen.getByText("Not evaluated")).toBeTruthy();
   const assess = calls.find((c) => c.url.endsWith("/reports/assessment"))!;
   expect(JSON.parse(String(assess.init?.body)).baselines).toEqual([]);
@@ -417,13 +422,15 @@ it("pre-fills approved policies from the backend selection and starts only when 
   });
   const start = screen.getByRole("button", { name: "Start paper session" });
   expect(start.hasAttribute("disabled")).toBe(true);
-  fireEvent.click(screen.getByRole("button", { name: "Check readiness" }));
-  await screen.findByText("Eligible to start");
-  expect(screen.getByText(/Checked only at start/)).toBeTruthy();
+  await screen.findByText("Ready to start");
+  expect(screen.getByText(/Will be checked when you start/)).toBeTruthy();
   expect(screen.getByText(/filled in/)).toBeTruthy();
-  const selects = screen
-    .getAllByRole("combobox")
-    .slice(-4) as HTMLSelectElement[];
+  const selects = [
+    "Signal rules",
+    "Trading calendar",
+    "Instrument list",
+    "Paper-trading rules",
+  ].map((name) => screen.getByLabelText(name)) as HTMLSelectElement[];
   expect(selects.map((s) => s.value)).toEqual([
     "a1111111-1111-4111-8111-111111111111",
     "a2222222-2222-4222-8222-222222222222",
@@ -442,8 +449,7 @@ it("asks the operator to choose when the backend gives no single selection", asy
   fireEvent.change(screen.getByLabelText("Expiry date"), {
     target: { value: "2026-12-10" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Check readiness" }));
-  await screen.findByText(/Choose the approved policy/);
+  await screen.findByText(/Choose the approved rules/);
   expect(
     screen
       .getByRole("button", { name: "Start paper session" })
@@ -463,4 +469,57 @@ it("explains a session with no market preparation instead of charting", async ()
   candleResponse = candlePage({ instrument_key: null, items: [] });
   renderPage();
   await screen.findByText(/no market preparation/);
+});
+
+it("checks readiness by itself once the expiry is chosen", async () => {
+  prepared = true;
+  renderPage("/paper/models?start=1");
+  fireEvent.click(await screen.findByRole("button", { name: "6A" }));
+  await screen.findByText(/Prepared for 2026-12-05/);
+  expect(calls.some((c) => c.url.includes("/preflight"))).toBe(false);
+  fireEvent.change(screen.getByLabelText("Expiry date"), {
+    target: { value: "2026-12-10" },
+  });
+  await screen.findByText("Ready to start");
+  expect(calls.filter((c) => c.url.includes("/preflight"))).toHaveLength(1);
+});
+
+it("keeps the start steps closed while a session is showing, and opens them on request", async () => {
+  renderPage();
+  await screen.findByRole("heading", { name: /Model 6 6A/ });
+  expect(screen.queryByText("1. Pick a model")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Start a new session" }));
+  await screen.findByText("1. Pick a model");
+});
+
+it("shows decisions and events in one timeline with filter chips", async () => {
+  decisionReasons = ["MAXLOSS_OVER"];
+  eventTypes = ["LOSS_STREAK_RESUMED", "SESSION_CREATED"];
+  renderPage();
+  await screen.findByText("Timeline");
+  await screen.findAllByText("Session created");
+  expect(screen.getAllByText("Decision").length).toBeGreaterThan(0);
+  fireEvent.click(screen.getByRole("button", { name: "Decisions" }));
+  expect(screen.queryByText("Session created")).toBeNull();
+  expect(screen.getAllByText("Decision").length).toBeGreaterThan(0);
+  fireEvent.click(screen.getByRole("button", { name: "Other events" }));
+  expect(screen.getByText("Session created")).toBeTruthy();
+  expect(screen.queryByText("Decision")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Alerts" }));
+  expect(screen.queryByText("Session created")).toBeNull();
+});
+
+it("offers one download-log button and warns in one alerts strip", async () => {
+  eventTypes = ["LOSS_STREAK_RESUMED"];
+  renderPage();
+  expect(
+    await screen.findByRole("button", { name: "Download log (CSV)" }),
+  ).toBeTruthy();
+  const strip = await screen.findByTestId("alerts-strip");
+  await waitFor(() =>
+    expect(strip.textContent).toContain(
+      "Trading resumed after a loss-streak pause.",
+    ),
+  );
+  expect(strip.textContent).toContain("Partner decisions: all answered");
 });

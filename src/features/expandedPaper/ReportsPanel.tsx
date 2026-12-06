@@ -3,7 +3,6 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   assessTrials,
   compareTrials,
-  downloadAuditCsv,
   getExpiryReport,
   getMeasurement,
   getPeriodReport,
@@ -15,6 +14,7 @@ import {
 } from "@/api/expandedPaper";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, Empty, Pill, ProvenanceBadge } from "./parts";
 import {
   formatMoney,
@@ -49,7 +49,7 @@ function RangeControls({
   return (
     <>
       <label className="grid gap-1 text-sm">
-        From (IST day)
+        From
         <input
           type="date"
           className={field}
@@ -58,7 +58,7 @@ function RangeControls({
         />
       </label>
       <label className="grid gap-1 text-sm">
-        To (IST day)
+        To
         <input
           type="date"
           className={field}
@@ -78,29 +78,70 @@ const rangeError = (from: string, to: string) =>
         ? "Ranges are limited to 366 days."
         : "";
 
+type Span = { from: string; to: string; groupBy: "DAY" | "ISO_WEEK" };
+
 export function ReportsPanel({
   trial,
   trials,
 }: {
-  trial: TrialSummary | undefined;
+  trial: TrialSummary;
   trials: TrialSummary[];
 }) {
+  const today = todayIst();
+  const [span, setSpan] = useState<Span>({
+    from: addDays(today, -6),
+    to: today,
+    groupBy: "DAY",
+  });
+  const invalid = rangeError(span.from, span.to);
   return (
-    <div className="space-y-4">
-      <p className="rounded-lg border p-3 text-sm text-muted-foreground">
-        Reports are descriptive totals for the selected sessions. They are not
-        an acceptance verdict, and a pass here does not make a counted trial.
-        Unrealized P&L and open equity are not available.
+    <section className="space-y-3" aria-label="Reports">
+      <h2 className="text-lg font-semibold">Reports</h2>
+      <p className="text-xs text-muted-foreground">
+        Totals for the dates below (IST). These are descriptive figures, not an
+        approval, and a pass here does not make a counted trial. The value of
+        open positions is not shown.
       </p>
-      {trial ? (
-        <PeriodCard trial={trial} />
-      ) : (
-        <Empty>Select a session to see its daily and period report.</Empty>
-      )}
-      <ComparisonCard trials={trials} />
-      {trial && <MeasurementCard trial={trial} />}
-      <AssessmentCard trials={trials} selected={trial} />
-    </div>
+      <div className="flex flex-wrap items-end gap-3" aria-label="Report dates">
+        <RangeControls
+          from={span.from}
+          to={span.to}
+          onFrom={(from) => setSpan((c) => ({ ...c, from }))}
+          onTo={(to) => setSpan((c) => ({ ...c, to }))}
+        />
+        <label className="grid gap-1 text-sm">
+          Show by
+          <select
+            className={field}
+            value={span.groupBy}
+            onChange={(e) =>
+              setSpan((c) => ({
+                ...c,
+                groupBy: e.target.value as Span["groupBy"],
+              }))
+            }
+          >
+            <option value="DAY">Day</option>
+            <option value="ISO_WEEK">Week</option>
+          </select>
+        </label>
+      </div>
+      {invalid && <Alert tone="neutral">{invalid}</Alert>}
+      <Tabs defaultValue="money">
+        <TabsList>
+          <TabsTrigger value="money">Money</TabsTrigger>
+          <TabsTrigger value="evaluation">Evaluation</TabsTrigger>
+        </TabsList>
+        <TabsContent value="money" className="space-y-4">
+          <PeriodCard trial={trial} span={span} invalid={invalid} />
+        </TabsContent>
+        <TabsContent value="evaluation" className="space-y-4">
+          <ComparisonCard trials={trials} span={span} invalid={invalid} />
+          <MeasurementCard trial={trial} span={span} invalid={invalid} />
+          <AssessmentCard trials={trials} selected={trial} />
+        </TabsContent>
+      </Tabs>
+    </section>
   );
 }
 
@@ -126,7 +167,7 @@ function Totals({ totals }: { totals: PeriodAmounts }) {
       <div>
         <dt className="text-xs text-muted-foreground">Closed</dt>
         <dd className="font-medium">
-          {totals.quote_closed_count} at quotes ·{" "}
+          {totals.quote_closed_count} at market prices ·{" "}
           {totals.official_settlement_count} settled
         </dd>
       </div>
@@ -160,8 +201,8 @@ function Buckets({ report }: { report: PeriodReport }) {
               <td>{formatMoney(b.realized_fees)}</td>
               <td>{formatMoney(b.cash_flow)}</td>
               <td>
-                {b.quote_closed_count} quote · {b.official_settlement_count}{" "}
-                settled
+                {b.quote_closed_count} at market prices ·{" "}
+                {b.official_settlement_count} settled
               </td>
             </tr>
           ))}
@@ -171,13 +212,17 @@ function Buckets({ report }: { report: PeriodReport }) {
   );
 }
 
-function PeriodCard({ trial }: { trial: TrialSummary }) {
-  const today = todayIst();
-  const [from, setFrom] = useState(addDays(today, -6));
-  const [to, setTo] = useState(today);
-  const [groupBy, setGroupBy] = useState<"DAY" | "ISO_WEEK">("DAY");
+function PeriodCard({
+  trial,
+  span,
+  invalid,
+}: {
+  trial: TrialSummary;
+  span: Span;
+  invalid: string;
+}) {
+  const { from, to, groupBy } = span;
   const [mode, setMode] = useState<"range" | "expiry">("range");
-  const invalid = rangeError(from, to);
   const report = useQuery({
     queryKey: ["expanded", "period", trial.trial_id, mode, from, to, groupBy],
     queryFn: () =>
@@ -187,72 +232,34 @@ function PeriodCard({ trial }: { trial: TrialSummary }) {
     enabled: mode === "expiry" || !invalid,
     refetchInterval: 15000,
   });
-  const [csvDay, setCsvDay] = useState(today);
-  const csv = useMutation({
-    mutationFn: () => downloadAuditCsv(trial.trial_id, csvDay),
-    onSuccess: (file) => {
-      const url = URL.createObjectURL(file.blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = file.filename;
-      link.click();
-      URL.revokeObjectURL(url);
-    },
-  });
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Daily and period report</CardTitle>
+        <CardTitle>Profit and loss by period</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="flex gap-1" role="group" aria-label="Report span">
-            <Button
-              size="sm"
-              variant={mode === "range" ? "default" : "outline"}
-              onClick={() => setMode("range")}
-            >
-              Date range
-            </Button>
-            <Button
-              size="sm"
-              variant={mode === "expiry" ? "default" : "outline"}
-              onClick={() => setMode("expiry")}
-            >
-              Expiry cycle
-            </Button>
-          </div>
-          {mode === "range" && (
-            <>
-              <RangeControls
-                from={from}
-                to={to}
-                onFrom={setFrom}
-                onTo={setTo}
-              />
-              <label className="grid gap-1 text-sm">
-                Group by
-                <select
-                  className={field}
-                  value={groupBy}
-                  onChange={(e) =>
-                    setGroupBy(e.target.value as "DAY" | "ISO_WEEK")
-                  }
-                >
-                  <option value="DAY">Day</option>
-                  <option value="ISO_WEEK">ISO week</option>
-                </select>
-              </label>
-            </>
-          )}
+        <div className="flex gap-1" role="group" aria-label="Report span">
+          <Button
+            size="sm"
+            variant={mode === "range" ? "default" : "outline"}
+            onClick={() => setMode("range")}
+          >
+            Chosen dates
+          </Button>
+          <Button
+            size="sm"
+            variant={mode === "expiry" ? "default" : "outline"}
+            onClick={() => setMode("expiry")}
+          >
+            This expiry cycle
+          </Button>
         </div>
-        {mode === "range" && invalid && <Alert tone="neutral">{invalid}</Alert>}
         {report.error && <Alert tone="bad">{report.error.message}</Alert>}
         {report.data && (
           <>
             <p className="text-xs text-muted-foreground">
               {report.data.from_day} to {report.data.to_day} ·{" "}
-              {humanize(report.data.report_kind)} · Ledger{" "}
+              {humanize(report.data.report_kind)} · Ledger check:{" "}
               {humanize(report.data.reconciliation)}
               {report.data.current_position_status
                 ? ` · Current position ${humanize(report.data.current_position_status)}`
@@ -277,8 +284,8 @@ function PeriodCard({ trial }: { trial: TrialSummary }) {
                         <td className="py-1">{t.realized_at}</td>
                         <td>
                           {t.method === "OFFICIAL_SETTLEMENT"
-                            ? "Official settlement"
-                            : "Quote exit"}
+                            ? "Settled at expiry"
+                            : "Closed at market price"}
                         </td>
                         <td className={moneyTone(t.net)}>
                           {formatMoney(t.net)}
@@ -291,38 +298,13 @@ function PeriodCard({ trial }: { trial: TrialSummary }) {
               </div>
             )}
             <p className="text-xs text-muted-foreground">
-              Quote exits realize when the closing fill happens; official
-              settlement realizes when it is applied, possibly after expiry.
-              Fees are booked once.
+              Profit from closing at market prices counts when the closing trade
+              happens; profit from official expiry settlement counts when the
+              settlement is applied, which may be after expiry. Fees are counted
+              once.
             </p>
           </>
         )}
-        <div className="flex flex-wrap items-end gap-2 border-t pt-3">
-          <label className="grid gap-1 text-sm">
-            Audit CSV day
-            <input
-              type="date"
-              className={field}
-              value={csvDay}
-              onChange={(e) => setCsvDay(e.target.value)}
-            />
-          </label>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!csvDay || csv.isPending}
-            onClick={() => csv.mutate()}
-          >
-            {csv.isPending ? "Preparing…" : "Download audit CSV"}
-          </Button>
-          {csv.data && (
-            <p className="text-xs text-muted-foreground">
-              Saved {csv.data.filename} · {csv.data.rows ?? "?"} rows · SHA-256{" "}
-              {csv.data.sha256 ?? "not provided"}
-            </p>
-          )}
-          {csv.error && <Alert tone="bad">{csv.error.message}</Alert>}
-        </div>
       </CardContent>
     </Card>
   );
@@ -367,13 +349,17 @@ function SessionPicker({
   );
 }
 
-function ComparisonCard({ trials }: { trials: TrialSummary[] }) {
-  const today = todayIst();
+function ComparisonCard({
+  trials,
+  span,
+  invalid,
+}: {
+  trials: TrialSummary[];
+  span: Span;
+  invalid: string;
+}) {
+  const { from, to, groupBy } = span;
   const [picked, setPicked] = useState<string[]>([]);
-  const [from, setFrom] = useState(addDays(today, -6));
-  const [to, setTo] = useState(today);
-  const [groupBy, setGroupBy] = useState<"DAY" | "ISO_WEEK">("DAY");
-  const invalid = rangeError(from, to);
   const compare = useMutation({
     mutationFn: () =>
       compareTrials({
@@ -388,12 +374,12 @@ function ComparisonCard({ trials }: { trials: TrialSummary[] }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Comparison: primary, shadow and hedge</CardTitle>
+        <CardTitle>Compare sessions (main, shadow and hedge)</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <p className="text-xs text-muted-foreground">
-          Pick 2–8 sessions from one index and one data type (synthetic or
-          real-feed). Primary totals exclude shadows.
+          Pick 2–8 sessions for one index and one data type (test or real-feed).
+          Main totals leave out shadow sessions.
         </p>
         <SessionPicker
           trials={trials}
@@ -402,18 +388,6 @@ function ComparisonCard({ trials }: { trials: TrialSummary[] }) {
           max={8}
         />
         <div className="flex flex-wrap items-end gap-3">
-          <RangeControls from={from} to={to} onFrom={setFrom} onTo={setTo} />
-          <label className="grid gap-1">
-            Group by
-            <select
-              className={field}
-              value={groupBy}
-              onChange={(e) => setGroupBy(e.target.value as "DAY" | "ISO_WEEK")}
-            >
-              <option value="DAY">Day</option>
-              <option value="ISO_WEEK">ISO week</option>
-            </select>
-          </label>
           <Button
             size="sm"
             disabled={picked.length < 2 || !!invalid || compare.isPending}
@@ -422,7 +396,6 @@ function ComparisonCard({ trials }: { trials: TrialSummary[] }) {
             {compare.isPending ? "Comparing…" : "Compare"}
           </Button>
         </div>
-        {invalid && <Alert tone="neutral">{invalid}</Alert>}
         {compare.error && <Alert tone="bad">{compare.error.message}</Alert>}
         {compare.data && <ComparisonResult report={compare.data} />}
       </CardContent>
@@ -437,7 +410,7 @@ function ComparisonResult({ report }: { report: ComparisonReport }) {
         <ProvenanceBadge
           provenance={report.fixture_only ? "SYNTHETIC" : "REAL_FEED"}
         />
-        <Pill>Not a counted trial</Pill>
+        <Pill>Practice only</Pill>
         <Pill>
           Historical baseline:{" "}
           {report.historical_comparison_status ===
@@ -447,7 +420,7 @@ function ComparisonResult({ report }: { report: ComparisonReport }) {
         </Pill>
       </div>
       <div className="space-y-2">
-        <p className="font-medium">Primary sessions (shadows excluded)</p>
+        <p className="font-medium">Main sessions (shadows left out)</p>
         <Totals totals={report.primary_totals} />
       </div>
       <div className="grid gap-3 md:grid-cols-2">
@@ -557,11 +530,16 @@ function KeyValues({ data }: { data: OpenObject }) {
   );
 }
 
-function MeasurementCard({ trial }: { trial: TrialSummary }) {
-  const today = todayIst();
-  const [from, setFrom] = useState(addDays(today, -6));
-  const [to, setTo] = useState(today);
-  const invalid = rangeError(from, to);
+function MeasurementCard({
+  trial,
+  span,
+  invalid,
+}: {
+  trial: TrialSummary;
+  span: Span;
+  invalid: string;
+}) {
+  const { from, to } = span;
   const [requested, setRequested] = useState(false);
   const report = useQuery({
     queryKey: ["expanded", "measurement", trial.trial_id, from, to],
@@ -571,37 +549,24 @@ function MeasurementCard({ trial }: { trial: TrialSummary }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Measurement report</CardTitle>
+        <CardTitle>Market data measurement</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <p className="text-xs text-muted-foreground">
           Observed forward market-data updates for this session: days, minutes,
           gaps, spreads and depth. Missing intervals are not assumed covered.
-          Observed days do not approve the quote-age policy.
+          Observed days do not approve the rule on how old a price may be.
         </p>
         <div className="flex flex-wrap items-end gap-3">
-          <RangeControls
-            from={from}
-            to={to}
-            onFrom={(v) => {
-              setFrom(v);
-              setRequested(false);
-            }}
-            onTo={(v) => {
-              setTo(v);
-              setRequested(false);
-            }}
-          />
           <Button
             size="sm"
             variant="outline"
             disabled={!!invalid}
             onClick={() => setRequested(true)}
           >
-            Load measurement
+            Load measurement for these dates
           </Button>
         </div>
-        {invalid && <Alert tone="neutral">{invalid}</Alert>}
         {report.error && <Alert tone="bad">{report.error.message}</Alert>}
         {report.isFetching && <Empty>Loading…</Empty>}
         {report.data && <KeyValues data={report.data.measurement} />}
@@ -634,7 +599,7 @@ function AssessmentCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Assessment report</CardTitle>
+        <CardTitle>Assessment against the numerical criteria</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <p className="text-xs text-muted-foreground">
@@ -669,7 +634,7 @@ function AssessmentCard({
               <Pill tone={a.criteria_met ? "good" : "warn"}>
                 Criteria {a.criteria_met ? "met" : "not met"}
               </Pill>
-              <Pill>Counted trial: {String(a.counted_trial ?? false)}</Pill>
+              <Pill>Counted trial: {a.counted_trial ? "Yes" : "No"}</Pill>
               <Pill tone="info">
                 Live acceptance: {humanize(a.live_acceptance_status)}
               </Pill>

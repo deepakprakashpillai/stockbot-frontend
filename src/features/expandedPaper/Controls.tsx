@@ -5,26 +5,25 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty } from "./parts";
 import { newCommand } from "./operations";
 import type { OperationState } from "./useOperation";
-import { allowedActions, type LifecycleAction } from "./presentation";
+import {
+  ACTION_LABEL,
+  allowedActions,
+  type LifecycleAction,
+} from "./presentation";
 
-const COPY: Record<
-  LifecycleAction,
-  { label: string; confirm?: string; reason: string }
-> = {
-  START: { label: "Start", reason: "Begin paper capture" },
-  PAUSE: { label: "Pause", reason: "Operator pause" },
-  RESUME: { label: "Resume", reason: "Operator resume" },
+const COPY: Record<LifecycleAction, { confirm?: string; reason: string }> = {
+  START: { reason: "Begin paper capture" },
+  PAUSE: { reason: "Operator pause" },
+  RESUME: { reason: "Operator resume" },
   STOP: {
-    label: "Stop",
     reason: "Operator stop",
     confirm:
-      "Stop ends the session for good. A held position stays held and is not closed by stopping.",
+      "Stopping ends the session for good. A position you are holding stays open; it is not closed by stopping.",
   },
   FLATTEN: {
-    label: "Flatten",
     reason: "Operator flatten",
     confirm:
-      "Flatten queues a simulated close of the open position at available quotes. It completes separately from this request, and works while paused.",
+      "This asks for the open position to be closed at current prices (simulated). It completes separately from this request, and works while paused.",
   },
 };
 
@@ -50,7 +49,7 @@ export function Controls({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Operator controls</CardTitle>
+        <CardTitle>Controls</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         {actions.length === 0 ? (
@@ -72,14 +71,14 @@ export function Controls({
                 disabled={busy || (action === "FLATTEN" && !holding)}
                 title={
                   action === "FLATTEN" && !holding
-                    ? "Nothing is held to flatten"
+                    ? "Nothing is held to close"
                     : undefined
                 }
                 onClick={() =>
                   COPY[action].confirm ? setConfirming(action) : submit(action)
                 }
               >
-                {COPY[action].label}
+                {ACTION_LABEL[action]}
               </Button>
             ))}
           </div>
@@ -92,7 +91,7 @@ export function Controls({
             <p>{COPY[confirming].confirm}</p>
             <div className="mt-2 flex gap-2">
               <Button size="sm" onClick={() => submit(confirming)}>
-                Confirm {COPY[confirming].label.toLowerCase()}
+                Confirm: {ACTION_LABEL[confirming].toLowerCase()}
               </Button>
               <Button
                 size="sm"
@@ -105,8 +104,8 @@ export function Controls({
           </div>
         )}
         <p className="text-xs text-muted-foreground">
-          Revision {trial.revision}. A saved command is an acknowledgment, not a
-          fill. Pretend money only; no real orders.
+          Pretend money only; no real orders. A request is only an
+          acknowledgment; any trade happens separately.
         </p>
       </CardContent>
     </Card>

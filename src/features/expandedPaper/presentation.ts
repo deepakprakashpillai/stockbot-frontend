@@ -80,7 +80,7 @@ export const PROVENANCE_TEXT: Record<
 > = {
   SYNTHETIC: {
     label: "Synthetic fixture",
-    detail: "Built from controlled fixture data, not market prices.",
+    detail: "Built from controlled test data, not market prices.",
     className: "border-violet-500/50 bg-violet-500/10 text-violet-700",
   },
   REAL_FEED: {
@@ -133,7 +133,7 @@ export const OUTCOMES: Record<
     label: "Unresolved",
     tone: "bad",
     explain:
-      "The outcome could not be determined automatically. It needs operator review and blocks another entry in this scope.",
+      "The outcome could not be worked out automatically. A person needs to review it, and no new entry can start in this scope until then.",
   },
   SKIPPED: {
     label: "Skipped",
@@ -160,6 +160,10 @@ export const LOGGED_ONLY_CODES = [
 export const LOGGED_ONLY_NOTE = "logged only — no trade was blocked";
 
 export type ReasonNotice = { tone: Tone; note?: string };
+/** Reasons worth the operator's attention (warnings and alerts). */
+export const isAlertReason = (code: string) =>
+  reasonNotice(code).tone !== "neutral";
+
 /** How a reason code is shown. Unknown codes are plain and verbatim. */
 export function reasonNotice(code: string): ReasonNotice {
   if (LOGGED_ONLY_CODES.includes(code))
@@ -263,21 +267,29 @@ export function setupBlockers(
     reasons.push(
       setup.index === "SENSEX" || setup.index === "BANKNIFTY"
         ? SCALED_PENDING_TEXT
-        : "Not implemented as a registered runtime for this index",
+        : "Not available for this index yet",
     );
   else if (!setup.public_start_supported)
-    reasons.push("The backend does not support starting this setup");
+    reasons.push("Starting this setup is not supported yet");
   if (setup.pending_decisions.length)
     reasons.push(
       `Waiting on partner decision ${setup.pending_decisions.map(decisionTitle).join("; ")}`,
     );
   if (setup.adapter_registered && !setup.configurations.length)
-    reasons.push("No configurations are offered");
+    reasons.push("No variants are offered");
   return reasons;
 }
 export const isAvailable = (setup: Setup) => setupBlockers(setup).length === 0;
 
 export type LifecycleAction = "START" | "PAUSE" | "RESUME" | "STOP" | "FLATTEN";
+/** Plain names for the session buttons (the backend action names stay as-is). */
+export const ACTION_LABEL: Record<LifecycleAction, string> = {
+  START: "Start",
+  PAUSE: "Pause",
+  RESUME: "Resume",
+  STOP: "Stop for good",
+  FLATTEN: "Close position",
+};
 export function allowedActions(state: string): LifecycleAction[] {
   switch (state) {
     case "CREATED":

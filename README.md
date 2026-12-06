@@ -92,7 +92,7 @@ pnpm build
 
 With Docker Desktop running and the backend's existing `.env` and private Upstox
 token file configured, run `bash scripts/start-paper-local.sh` from this checkout.
-Open `http://localhost:5173/paper` and use the existing access-key sign-in.
+Open `http://localhost:5173/` and use the existing access-key sign-in.
 The script starts missing default local PostgreSQL and Redis services using the
 existing Compose volumes, migrates the configured database, and starts the API, live runtime,
 and frontend. Keep the terminal open; Ctrl+C stops those processes. A current
@@ -102,7 +102,7 @@ real-feed session. Credentials remain on the backend.
 ### Controlled-price integration environment
 
 Run `bash scripts/start-paper-test.sh`, then open
-`http://127.0.0.1:5174/paper` and sign in with your existing local access key.
+`http://127.0.0.1:5174/` and sign in with your existing local access key.
 Docker Desktop must be running. This uses a separate PostgreSQL container and
 API on port 8001; it does not connect to Upstox or your normal saved sessions.
 The normal app may stay running. The different hostname also separates cookies.
@@ -132,7 +132,7 @@ Stopped test containers are retained for inspection.
 
 ## Expanded paper trial (Models 2/4/5/6 and monthly hedge)
 
-Open `/paper/models` (sidebar: **Expanded Paper**). It reads the backend's
+Open `/paper/models` (sidebar: **Paper trading**, also the home page). It reads the backend's
 `stockbot.expanded-paper-api.v1` contract: filters, setup availability and
 preflight, starting a session, pause/resume/stop/flatten, feed and decision
 status, positions with fills, settlement, daily/period/comparison/measurement/
