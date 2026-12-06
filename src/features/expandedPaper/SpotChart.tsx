@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getCandles } from "@/api/expandedPaper";
-import { PaperCandles, type PaperCandle } from "../model2/PaperCandles";
+import { PaperCandles, type PaperCandle } from "./PaperCandles";
 import { Alert } from "./parts";
 import { indexLabel, todayIst } from "./presentation";
 

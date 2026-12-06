@@ -52,4 +52,28 @@ describe("AppShell", () => {
       within(drawer).getByRole("button", { name: "Close navigation" }),
     ).toBeVisible();
   });
+
+  it("keeps older research pages collapsed on the paper trading page", () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ThemeProvider>
+          <MemoryRouter initialEntries={["/paper/models"]}>
+            <AppShell />
+          </MemoryRouter>
+        </ThemeProvider>
+      </QueryClientProvider>,
+    );
+    const nav = screen.getByRole("navigation", { name: "Primary navigation" });
+    expect(
+      within(nav).getByRole("link", { name: "Paper trading" }),
+    ).toHaveAttribute("href", "/paper/models");
+    expect(within(nav).queryByRole("link", { name: "Library" })).toBeNull();
+    fireEvent.click(
+      within(nav).getByRole("button", { name: "Research (older)" }),
+    );
+    expect(within(nav).getByRole("link", { name: "Library" })).toBeVisible();
+    expect(
+      within(nav).getByRole("link", { name: "Dashboard" }),
+    ).toHaveAttribute("href", "/research");
+  });
 });

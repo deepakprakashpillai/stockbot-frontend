@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import {
+  ChevronRight,
+  GitCompare,
   LayoutDashboard,
   List,
   LogOut,
@@ -22,38 +24,80 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
-const links = [
-  { to: "/", label: "Dashboard", icon: LayoutDashboard },
+const mainLinks = [
+  { to: "/paper/models", label: "Paper trading", icon: Radio },
+] as const;
+
+const researchLinks = [
+  { to: "/research", label: "Dashboard", icon: LayoutDashboard },
   { to: "/studio", label: "Studio", icon: PlayCircle },
-  { to: "/paper", label: "Paper Simulation", icon: Radio },
-  { to: "/paper/models", label: "Expanded Paper", icon: Radio },
   { to: "/backtests/history", label: "Run History", icon: List },
+  { to: "/comparisons", label: "Comparisons", icon: GitCompare },
   { to: "/experiments", label: "Experiments", icon: FlaskConical },
   { to: "/library", label: "Library", icon: Library },
 ] as const;
 
+type NavItem = { to: string; label: string; icon: typeof Radio };
+
+function NavItemLink({
+  item,
+  onNavigate,
+}: {
+  item: NavItem;
+  onNavigate?: () => void;
+}) {
+  const { to, label, icon: Icon } = item;
+  return (
+    <NavLink
+      end={to === "/research"}
+      to={to}
+      onClick={onNavigate}
+      className={({ isActive }) =>
+        cn(
+          "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-none",
+          isActive
+            ? "bg-accent text-accent-foreground"
+            : "text-muted-foreground hover:bg-muted hover:text-foreground",
+        )
+      }
+    >
+      <Icon className="size-[18px] shrink-0" aria-hidden="true" />
+      {label}
+    </NavLink>
+  );
+}
+
 function NavigationLinks({ onNavigate }: { onNavigate?: () => void }) {
+  const { pathname } = useLocation();
+  const onResearchPage = !pathname.startsWith("/paper");
+  const [openedByUser, setOpenedByUser] = useState(false);
+  const open = openedByUser || onResearchPage;
   return (
     <nav aria-label="Primary navigation" className="flex flex-col gap-1">
-      {links.map(({ to, label, icon: Icon }) => (
-        <NavLink
-          end={to === "/" || to === "/paper"}
-          key={to}
-          to={to}
-          onClick={onNavigate}
-          className={({ isActive }) =>
-            cn(
-              "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-none",
-              isActive
-                ? "bg-accent text-accent-foreground"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground",
-            )
-          }
-        >
-          <Icon className="size-[18px] shrink-0" aria-hidden="true" />
-          {label}
-        </NavLink>
+      {mainLinks.map((item) => (
+        <NavItemLink item={item} key={item.to} onNavigate={onNavigate} />
       ))}
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpenedByUser(!open)}
+        className="mt-3 flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none"
+      >
+        <ChevronRight
+          className={cn(
+            "size-[18px] shrink-0 transition-transform",
+            open && "rotate-90",
+          )}
+          aria-hidden="true"
+        />
+        Research (older)
+      </button>
+      {open &&
+        researchLinks.map((item) => (
+          <div className="pl-3" key={item.to}>
+            <NavItemLink item={item} onNavigate={onNavigate} />
+          </div>
+        ))}
     </nav>
   );
 }
@@ -78,7 +122,7 @@ export function AppShell() {
         <div className="border-b border-border p-5">
           <NavLink
             className="flex items-center gap-3 rounded-md text-lg font-semibold tracking-tight text-foreground focus-visible:outline-none"
-            to="/"
+            to="/paper/models"
           >
             <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
               <Bot size={20} aria-hidden="true" />
@@ -116,7 +160,7 @@ export function AppShell() {
       <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center border-b border-border bg-card px-4 md:hidden">
         <NavLink
           className="flex items-center gap-2 rounded-md text-base font-semibold tracking-tight text-foreground focus-visible:outline-none"
-          to="/"
+          to="/paper/models"
         >
           <div className="flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
             <Bot size={18} aria-hidden="true" />
