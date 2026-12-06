@@ -50,6 +50,7 @@ export function SetupPanel({
   const setups = setupQueries
     .flatMap((q) => q.data ?? [])
     .filter((s) => !model || s.model === model);
+  const blocked = setups.filter((s) => !isAvailable(s));
   const loadError = setupQueries.find((q) => q.error)?.error;
   const loading = setupQueries.some((q) => q.isLoading);
   const [chosen, setChosen] = useState<{
@@ -71,7 +72,7 @@ export function SetupPanel({
           {loadError && <Alert tone="bad">{loadError.message}</Alert>}
           {loading && <Empty>Loading setups…</Empty>}
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {setups.map((s) => (
+            {setups.filter(isAvailable).map((s) => (
               <SetupCard
                 key={`${s.model}:${s.index}`}
                 setup={s}
@@ -87,6 +88,34 @@ export function SetupPanel({
               />
             ))}
           </div>
+          {blocked.length > 0 && (
+            <details className="rounded-lg border p-2 text-sm">
+              <summary className="cursor-pointer">
+                {[...new Set(blocked.map((s) => indexLabel(s.index)))].join(
+                  " and ",
+                )}
+                : not available yet ({blocked.length} setup
+                {blocked.length === 1 ? "" : "s"}) — show
+              </summary>
+              <div className="mt-2 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {blocked.map((s) => (
+                  <SetupCard
+                    key={`${s.model}:${s.index}`}
+                    setup={s}
+                    selected={chosen?.key === `${s.model}:${s.index}`}
+                    configuration={
+                      chosen?.key === `${s.model}:${s.index}`
+                        ? chosen.configuration
+                        : ""
+                    }
+                    onSelect={(configuration) =>
+                      setChosen({ key: `${s.model}:${s.index}`, configuration })
+                    }
+                  />
+                ))}
+              </div>
+            </details>
+          )}
           {!loading && !setups.length && !loadError && (
             <Empty>No setups match these filters.</Empty>
           )}
@@ -141,6 +170,7 @@ function SetupCard({
           {setup.configurations.map((c) => (
             <Button
               key={c.configuration}
+              className="h-auto max-w-full whitespace-normal break-words py-1 text-left"
               size="sm"
               variant={
                 configuration === c.configuration ? "default" : "outline"

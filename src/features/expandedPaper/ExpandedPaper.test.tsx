@@ -234,6 +234,10 @@ it("shows blocked setups as blocked and never offers to start them", async () =>
   renderPage("/paper/models?tab=setup");
   const model4 = await screen.findByTestId("setup-MODEL4-NIFTY");
   expect(model4.textContent).toContain("Blocked");
+  expect(model4.closest("details")).not.toBeNull();
+  expect(
+    screen.getByTestId("setup-MODEL6-NIFTY").closest("details"),
+  ).toBeNull();
   expect(model4.querySelector("button")).toBeNull();
   const scaled = screen.getByTestId("setup-MODEL2-SENSEX");
   expect(scaled.textContent).toContain("Blocked");
