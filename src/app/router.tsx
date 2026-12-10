@@ -7,10 +7,10 @@ export function AppRouter() {
   return (
     <Routes>
       <Route element={<AppShell />}>
-        <Route path="paper/models" element={<ExpandedPaper />} />
+        <Route path="paper/*" element={<ExpandedPaper />} />
         {/* Paper trading is the only page; every other path, including old
             research links, lands on it. */}
-        <Route path="*" element={<Navigate to="/paper/models" replace />} />
+        <Route path="*" element={<Navigate to="/paper" replace />} />
       </Route>
     </Routes>
   );

@@ -8,6 +8,7 @@ import type { OperationState } from "./useOperation";
 import {
   ACTION_LABEL,
   allowedActions,
+  stateLabel,
   type LifecycleAction,
 } from "./presentation";
 
@@ -18,7 +19,7 @@ const COPY: Record<LifecycleAction, { confirm?: string; reason: string }> = {
   STOP: {
     reason: "Operator stop",
     confirm:
-      "Stopping ends the session for good. A position you are holding stays open; it is not closed by stopping.",
+      "Stopping ends the trial for good. A position you are holding stays open; it is not closed by stopping.",
   },
   FLATTEN: {
     reason: "Operator flatten",
@@ -54,8 +55,8 @@ export function Controls({
       <CardContent className="space-y-3 text-sm">
         {actions.length === 0 ? (
           <Empty>
-            No actions are available while the session is{" "}
-            {trial.state.toLowerCase()}.
+            No actions are available while the trial is{" "}
+            {stateLabel(trial.state).toLowerCase()}.
           </Empty>
         ) : (
           <div className="flex flex-wrap gap-2">

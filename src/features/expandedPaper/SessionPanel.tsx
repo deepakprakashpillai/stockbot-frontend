@@ -6,13 +6,10 @@ import {
   listEvents,
   type FinancialReport,
   type StatusPanel,
-  type TrialSummary,
 } from "@/api/expandedPaper";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useCatalogue } from "./useCatalogue";
-import { DownloadLog } from "./DownloadLog";
 import { Timeline } from "./Timeline";
-import { ReportsPanel } from "./ReportsPanel";
 import { Controls } from "./Controls";
 import { SpotChart } from "./SpotChart";
 import {
@@ -28,23 +25,26 @@ import {
   FEED_TEXT,
   OUTCOMES,
   formatMoney,
+  PROVENANCE_TEXT,
   formatTime,
   humanize,
   indexLabel,
-  modelLabel,
   moneyTone,
   openMarginSummary,
+  stateLabel,
+  trialTitle,
   type ReasonLookup,
 } from "./presentation";
 
+/** Everything about one trial: figures, position, controls, chart and activity. */
 export function SessionPanel({
   trialId,
-  trials,
   operation,
+  showHeader = true,
 }: {
   trialId: string;
-  trials: TrialSummary[];
   operation: OperationState;
+  showHeader?: boolean;
 }) {
   const { reason } = useCatalogue();
   const status = useQuery({
@@ -73,7 +73,7 @@ export function SessionPanel({
     return status.error ? (
       <Alert tone="bad">{status.error.message}</Alert>
     ) : (
-      <Empty>Loading session…</Empty>
+      <Empty>Loading trial…</Empty>
     );
 
   const trial = panel.detail.trial;
@@ -81,48 +81,52 @@ export function SessionPanel({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-lg font-semibold">
-          {modelLabel(trial.scope.model)} {trial.scope.configuration} ·{" "}
-          {indexLabel(trial.scope.index)} · expiry {trial.scope.expiry}
-        </h2>
-        <ProvenanceBadge provenance={trial.provenance} />
-        {trial.scope.shadow && (
-          <Pill tone="info">Shadow (for comparison only)</Pill>
-        )}
-        <Pill tone={trial.state === "FAILED" ? "bad" : "neutral"}>
-          <span title={trial.state}>Session {humanize(trial.state)}</span>
-        </Pill>
-        <Pill>Practice only</Pill>
-        <span className="ml-auto">
-          <DownloadLog trialId={trialId} />
-        </span>
-      </div>
+      {showHeader && (
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-lg font-semibold">{trialTitle(trial)}</h2>
+          <ProvenanceBadge provenance={trial.provenance} />
+          {trial.scope.shadow && <Pill tone="info">Comparison run</Pill>}
+          <Pill tone={trial.state === "FAILED" ? "bad" : "neutral"}>
+            <span title={trial.state}>{stateLabel(trial.state)}</span>
+          </Pill>
+        </div>
+      )}
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <Metric
-          title="Outcome"
-          value={<Pill tone={outcome.tone}>{outcome.label}</Pill>}
-          detail={outcome.explain}
-        />
+      <div
+        className={
+          showHeader
+            ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-5"
+            : "grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+        }
+      >
+        {/* On Today the trial card already shows status and profit. */}
+        {showHeader && (
+          <Metric
+            title="Status"
+            value={<Pill tone={outcome.tone}>{outcome.label}</Pill>}
+            detail={outcome.explain}
+          />
+        )}
         <FeedMetric panel={panel} />
-        <Metric
-          title="Profit or loss so far (after fees)"
-          value={formatMoney(report.data?.realized_net)}
-          valueClass={moneyTone(report.data?.realized_net)}
-          detail={
-            report.data
-              ? `Fees ${formatMoney(report.data.realized_fees)} · Ledger check: ${humanize(report.data.reconciliation)}`
-              : report.error
-                ? `Report unavailable: ${report.error.message}`
-                : "Loading…"
-          }
-        />
+        {showHeader && (
+          <Metric
+            title="Total profit or loss (after fees)"
+            value={formatMoney(report.data?.realized_net)}
+            valueClass={moneyTone(report.data?.realized_net)}
+            detail={
+              report.data
+                ? `Fees ${formatMoney(report.data.realized_fees)}`
+                : report.error
+                  ? `Report unavailable: ${report.error.message}`
+                  : "Loading…"
+            }
+          />
+        )}
         <OpenMarginMetric margin={report.data?.open_margin} />
         <Metric
           title="Cash"
           value={formatMoney(report.data?.cash)}
-          detail="The value of open positions is not shown."
+          detail="Does not include the value of open positions."
         />
       </div>
 
@@ -136,7 +140,7 @@ export function SessionPanel({
 
       <Card>
         <CardHeader>
-          <CardTitle>Spot candles</CardTitle>
+          <CardTitle>{indexLabel(trial.scope.index)} price chart</CardTitle>
         </CardHeader>
         <CardContent>
           <SpotChart trialId={trialId} index={trial.scope.index} />
@@ -150,7 +154,7 @@ export function SessionPanel({
         reason={reason}
       />
 
-      <ReportsPanel trial={trial} trials={trials} />
+      <TroubleshootingDetails panel={panel} report={report.data} />
     </div>
   );
 }
@@ -193,7 +197,7 @@ function FeedMetric({ panel }: { panel: StatusPanel }) {
   };
   return (
     <Metric
-      title="Market feed"
+      title="Live prices"
       value={<Pill tone={info.tone}>{info.label}</Pill>}
       detail={
         <>
@@ -218,7 +222,7 @@ function StrategyCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>What the strategy is doing</CardTitle>
+        <CardTitle>Latest decision and schedule</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <div className="space-y-1">
@@ -235,16 +239,17 @@ function StrategyCard({
                 {humanize(d.type)}
               </p>
               <ReasonList codes={d.reasons} reason={reason} />
-              <p className="text-xs text-muted-foreground">
-                Based on data from {formatTime(d.available_at)} · record #
-                {d.source_sequence}.{d.ordinal}
+              <p
+                className="text-xs text-muted-foreground"
+                title={`Record #${d.source_sequence}.${d.ordinal}`}
+              >
+                Based on prices from {formatTime(d.available_at)}
               </p>
             </>
           )}
           <p className="text-xs text-muted-foreground">
-            The feed can be newer than the last decision (last feed update:{" "}
-            {formatTime(panel.feed.last_scoped_update_at)}). Feed activity is
-            not approval to trade.
+            Prices can be newer than the last decision (last price update:{" "}
+            {formatTime(panel.feed.last_scoped_update_at)}).
           </p>
         </div>
         <div className="space-y-1 border-t pt-2">
@@ -252,8 +257,8 @@ function StrategyCard({
           {schedule.availability === "UNAVAILABLE" ? (
             <Alert tone="neutral">
               Calendar unavailable
-              {schedule.reason ? `: ${humanize(schedule.reason)}` : ""}. No
-              dates are guessed.
+              {schedule.reason ? `: ${reason(schedule.reason)}` : ""}. No dates
+              are guessed.
             </Alert>
           ) : (
             <>
@@ -307,12 +312,12 @@ function PositionCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Position and trades</CardTitle>
+        <CardTitle>Open position and trades</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         {!position && !pending ? (
           <Empty>
-            No position. {OUTCOMES[panel.detail.execution_status].explain}
+            No open position. {OUTCOMES[panel.detail.execution_status].explain}
           </Empty>
         ) : (
           <>
@@ -326,8 +331,8 @@ function PositionCard({
                 </>
               ) : (
                 <>
-                  Pending {humanize(pending?.action)} order (attempt{" "}
-                  {pending?.attempt_number ?? 1}) — not traded yet
+                  {humanize(pending?.action)} order waiting to fill (attempt{" "}
+                  {pending?.attempt_number ?? 1})
                 </>
               )}
             </p>
@@ -335,10 +340,10 @@ function PositionCard({
               <table className="w-full text-left text-xs">
                 <thead className="text-muted-foreground">
                   <tr>
-                    <th className="py-1 pr-2">Leg</th>
-                    <th className="pr-2">Side</th>
-                    <th className="pr-2">Lot</th>
-                    <th>Trades</th>
+                    <th className="py-1 pr-2">Option</th>
+                    <th className="pr-2">Buy or sell</th>
+                    <th className="pr-2">Lot size</th>
+                    <th>Filled</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -396,11 +401,66 @@ function PositionCard({
         )}
         {report && (
           <p className="text-xs text-muted-foreground">
-            {report.fills.length} trades · {report.quote_closed_count} closed at
-            market prices · {report.official_settlement_count} settled at expiry
+            {report.fills.length} trade{report.fills.length === 1 ? "" : "s"} ·{" "}
+            {report.quote_closed_count} closed at market prices ·{" "}
+            {report.official_settlement_count} settled at expiry
           </p>
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/** Material for troubleshooting, collapsed by default. */
+function TroubleshootingDetails({
+  panel,
+  report,
+}: {
+  panel: StatusPanel;
+  report: FinancialReport | undefined;
+}) {
+  const trial = panel.detail.trial;
+  const binding = panel.detail.binding;
+  const rows: [string, string][] = [
+    ["Data source", PROVENANCE_TEXT[trial.provenance].label],
+    ["Data source meaning", PROVENANCE_TEXT[trial.provenance].detail],
+    ["Ledger check", report ? humanize(report.reconciliation) : "Loading…"],
+    ["Trial state code", trial.state],
+    ["Result code", panel.detail.execution_status],
+    ["Counted as an approved trial", trial.counted_trial ? "Yes" : "No"],
+    ["Trial ID", trial.trial_id],
+    ["Revision", String(trial.revision)],
+    ["Definition hash", trial.definition_hash],
+    ["Code version", binding.code_version],
+    ["Rules version", binding.policy_version],
+    ["Rules hash", binding.policy_hash],
+    ["Adapter version", binding.adapter_version],
+    ["Artifact hash", binding.artifact_hash],
+    ["Parameter version ID", binding.parameter_version_id],
+    ["Status as of", formatTime(panel.as_of)],
+  ];
+  return (
+    <details className="rounded-lg border p-3 text-sm">
+      <summary className="cursor-pointer font-medium">
+        Details for troubleshooting
+      </summary>
+      <div className="mt-3 space-y-3">
+        <p className="text-xs text-muted-foreground">
+          Data sources: <strong>{PROVENANCE_TEXT.SYNTHETIC.label}</strong> —{" "}
+          {PROVENANCE_TEXT.SYNTHETIC.detail}{" "}
+          <strong>{PROVENANCE_TEXT.REAL_FEED.label}</strong> —{" "}
+          {PROVENANCE_TEXT.REAL_FEED.detail} Replays are not published here, so
+          none appear; never mix a replay with a live result.
+        </p>
+        <dl className="grid gap-x-4 gap-y-1 text-xs sm:grid-cols-2">
+          {rows.map(([k, v]) => (
+            <div key={k} className="flex justify-between gap-2 border-b py-0.5">
+              <dt className="text-muted-foreground">{k}</dt>
+              <dd className="break-all text-right font-mono">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </details>
   );
 }

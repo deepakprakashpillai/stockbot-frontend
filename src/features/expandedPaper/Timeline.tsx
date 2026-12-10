@@ -12,10 +12,10 @@ import {
 
 type Filter = "all" | "decisions" | "alerts" | "events";
 const CHIPS: [Filter, string][] = [
-  ["all", "Everything"],
+  ["all", "All"],
   ["decisions", "Decisions"],
   ["alerts", "Alerts"],
-  ["events", "Other events"],
+  ["events", "System events"],
 ];
 
 type Item =
@@ -63,7 +63,7 @@ export function Timeline({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Timeline</CardTitle>
+        <CardTitle>Activity</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filter">
@@ -98,9 +98,11 @@ export function Timeline({
                   <div className="text-xs text-muted-foreground">
                     <ReasonList codes={item.row.reasons} reason={reason} />
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    {formatTime(item.at)} · record #{item.row.source_sequence}.
-                    {item.row.ordinal}
+                  <p
+                    className="text-xs text-muted-foreground"
+                    title={`Record #${item.row.source_sequence}.${item.row.ordinal}`}
+                  >
+                    {formatTime(item.at)}
                   </p>
                 </div>
               ) : (

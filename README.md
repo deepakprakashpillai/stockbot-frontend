@@ -86,7 +86,11 @@ real-feed session. Credentials remain on the backend.
 
 ## Expanded paper trial (Models 2/4/5/6 and monthly hedge)
 
-Open `/paper/models` (sidebar: **Paper trading**, also the home page). It reads the backend's
+Open `/paper` (sidebar: **Paper trading**, also the home page). It has three
+tabs: **Today** (one card per current trial and a "Needs your attention"
+area), **Start a trial** (`/paper/start`) and **Reports** (`/paper/reports`).
+Older `/paper/models` links redirect. Label changes are listed in
+`docs/paper-trading-wording.md`. It reads the backend's
 `stockbot.expanded-paper-api.v1` contract: filters, setup availability and
 preflight, starting a session, pause/resume/stop/flatten, feed and decision
 status, positions with fills, settlement, daily/period/comparison/measurement/

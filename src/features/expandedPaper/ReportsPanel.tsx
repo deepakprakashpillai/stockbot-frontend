@@ -14,7 +14,6 @@ import {
 } from "@/api/expandedPaper";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, Empty, Pill, ProvenanceBadge } from "./parts";
 import {
   formatMoney,
@@ -95,12 +94,9 @@ export function ReportsPanel({
   });
   const invalid = rangeError(span.from, span.to);
   return (
-    <section className="space-y-3" aria-label="Reports">
-      <h2 className="text-lg font-semibold">Reports</h2>
+    <section className="space-y-3" aria-label="Profit and loss">
       <p className="text-xs text-muted-foreground">
-        Totals for the dates below (IST). These are descriptive figures, not an
-        approval, and a pass here does not make a counted trial. The value of
-        open positions is not shown.
+        Totals for the dates below (IST). Open positions are not valued here.
       </p>
       <div className="flex flex-wrap items-end gap-3" aria-label="Report dates">
         <RangeControls
@@ -127,20 +123,21 @@ export function ReportsPanel({
         </label>
       </div>
       {invalid && <Alert tone="neutral">{invalid}</Alert>}
-      <Tabs defaultValue="money">
-        <TabsList>
-          <TabsTrigger value="money">Money</TabsTrigger>
-          <TabsTrigger value="evaluation">Evaluation</TabsTrigger>
-        </TabsList>
-        <TabsContent value="money" className="space-y-4">
-          <PeriodCard trial={trial} span={span} invalid={invalid} />
-        </TabsContent>
-        <TabsContent value="evaluation" className="space-y-4">
+      <PeriodCard trial={trial} span={span} invalid={invalid} />
+      <details className="rounded-lg border p-3">
+        <summary className="cursor-pointer text-sm font-medium">
+          Advanced: compare trials, market data quality and criteria checks
+        </summary>
+        <div className="mt-3 space-y-4">
+          <p className="text-xs text-muted-foreground">
+            These figures describe results. They are not an approval, and a pass
+            here does not make a counted trial.
+          </p>
           <ComparisonCard trials={trials} span={span} invalid={invalid} />
           <MeasurementCard trial={trial} span={span} invalid={invalid} />
           <AssessmentCard trials={trials} selected={trial} />
-        </TabsContent>
-      </Tabs>
+        </div>
+      </details>
     </section>
   );
 }
@@ -150,11 +147,11 @@ function Totals({ totals }: { totals: PeriodAmounts }) {
     <dl className="grid gap-2 text-sm sm:grid-cols-3 lg:grid-cols-6">
       {(
         [
-          ["Realized net", totals.realized_net, true],
-          ["Gross", totals.realized_gross, true],
+          ["Profit or loss (after fees)", totals.realized_net, true],
+          ["Before fees", totals.realized_gross, true],
           ["Fees", totals.realized_fees, false],
-          ["Cash flow", totals.cash_flow, true],
-          ["Entry cash", totals.entry_cash_flow, true],
+          ["Cash in or out", totals.cash_flow, true],
+          ["Cash paid at entry", totals.entry_cash_flow, true],
         ] as const
       ).map(([title, value, tone]) => (
         <div key={title}>
@@ -165,7 +162,7 @@ function Totals({ totals }: { totals: PeriodAmounts }) {
         </div>
       ))}
       <div>
-        <dt className="text-xs text-muted-foreground">Closed</dt>
+        <dt className="text-xs text-muted-foreground">Closed trades</dt>
         <dd className="font-medium">
           {totals.quote_closed_count} at market prices ·{" "}
           {totals.official_settlement_count} settled
@@ -183,12 +180,12 @@ function Buckets({ report }: { report: PeriodReport }) {
         <thead className="text-muted-foreground">
           <tr>
             <th className="py-1">
-              {report.group_by === "DAY" ? "Day" : "ISO week from"}
+              {report.group_by === "DAY" ? "Day" : "Week starting"}
             </th>
-            <th>Net</th>
+            <th>Profit or loss</th>
             <th>Fees</th>
-            <th>Cash flow</th>
-            <th>Closed</th>
+            <th>Cash in or out</th>
+            <th>Closed trades</th>
           </tr>
         </thead>
         <tbody>
@@ -258,9 +255,7 @@ function PeriodCard({
         {report.data && (
           <>
             <p className="text-xs text-muted-foreground">
-              {report.data.from_day} to {report.data.to_day} ·{" "}
-              {humanize(report.data.report_kind)} · Ledger check:{" "}
-              {humanize(report.data.reconciliation)}
+              {report.data.from_day} to {report.data.to_day}
               {report.data.current_position_status
                 ? ` · Current position ${humanize(report.data.current_position_status)}`
                 : ""}
@@ -272,9 +267,9 @@ function PeriodCard({
                 <table className="w-full text-left text-xs">
                   <thead className="text-muted-foreground">
                     <tr>
-                      <th className="py-1">Closed</th>
+                      <th className="py-1">Closed on</th>
                       <th>How</th>
-                      <th>Net</th>
+                      <th>Profit or loss</th>
                       <th>Fees</th>
                     </tr>
                   </thead>
@@ -303,6 +298,13 @@ function PeriodCard({
               settlement is applied, which may be after expiry. Fees are counted
               once.
             </p>
+            <details className="text-xs text-muted-foreground">
+              <summary className="cursor-pointer">Details</summary>
+              <p className="mt-1">
+                Report type: {humanize(report.data.report_kind)} · Ledger check:{" "}
+                {humanize(report.data.reconciliation)}
+              </p>
+            </details>
           </>
         )}
       </CardContent>
@@ -344,7 +346,7 @@ function SessionPicker({
           </li>
         );
       })}
-      {!trials.length && <Empty>No saved sessions.</Empty>}
+      {!trials.length && <Empty>No saved trials.</Empty>}
     </ul>
   );
 }
@@ -374,12 +376,12 @@ function ComparisonCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Compare sessions (main, shadow and hedge)</CardTitle>
+        <CardTitle>Compare trials</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <p className="text-xs text-muted-foreground">
-          Pick 2–8 sessions for one index and one data type (test or real-feed).
-          Main totals leave out shadow sessions.
+          Pick 2–8 trials for one index and one data source (test data or live
+          prices). Main totals leave out comparison runs.
         </p>
         <SessionPicker
           trials={trials}
@@ -420,7 +422,7 @@ function ComparisonResult({ report }: { report: ComparisonReport }) {
         </Pill>
       </div>
       <div className="space-y-2">
-        <p className="font-medium">Main sessions (shadows left out)</p>
+        <p className="font-medium">Main trials (comparison runs left out)</p>
         <Totals totals={report.primary_totals} />
       </div>
       <div className="grid gap-3 md:grid-cols-2">
@@ -458,9 +460,9 @@ function ComparisonResult({ report }: { report: ComparisonReport }) {
         <table className="w-full text-left text-xs">
           <thead className="text-muted-foreground">
             <tr>
-              <th className="py-1">Session</th>
+              <th className="py-1">Trial</th>
               <th>Role</th>
-              <th>Net</th>
+              <th>Profit or loss</th>
               <th>Fees</th>
               <th>Position</th>
             </tr>
@@ -472,7 +474,7 @@ function ComparisonResult({ report }: { report: ComparisonReport }) {
                   {modelLabel(item.trial.scope.model)}{" "}
                   {item.trial.scope.configuration} · {item.trial.scope.expiry}
                 </td>
-                <td>{item.trial.scope.shadow ? "Shadow" : "Primary"}</td>
+                <td>{item.trial.scope.shadow ? "Comparison run" : "Main"}</td>
                 <td className={moneyTone(item.totals.realized_net)}>
                   {formatMoney(item.totals.realized_net)}
                 </td>
@@ -484,13 +486,13 @@ function ComparisonResult({ report }: { report: ComparisonReport }) {
         </table>
       </div>
       <div>
-        <p className="font-medium">Open exposure (primary, held now)</p>
+        <p className="font-medium">Open position</p>
         {report.primary_open_exposure.length ? (
           <ul className="text-xs">
             {report.primary_open_exposure.map((e) => (
               <li key={e.key}>
-                {indexLabel(e.index)} {e.expiry} {e.strike} {e.option_type}: net{" "}
-                {e.net_units} (buy {e.buy_units} / sell {e.sell_units})
+                {indexLabel(e.index)} {e.expiry} {e.strike} {e.option_type}:{" "}
+                {e.net_units} held (bought {e.buy_units} / sold {e.sell_units})
               </li>
             ))}
           </ul>
@@ -498,7 +500,7 @@ function ComparisonResult({ report }: { report: ComparisonReport }) {
           <p className="text-xs text-muted-foreground">Nothing is held.</p>
         )}
         <p className="mt-1 text-xs text-muted-foreground">
-          Held contract quantities only, not market value, margin or maximum
+          Main trials only. Quantities held, not market value, margin or maximum
           loss.
         </p>
       </div>
@@ -549,13 +551,13 @@ function MeasurementCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Market data measurement</CardTitle>
+        <CardTitle>Market data quality</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <p className="text-xs text-muted-foreground">
-          Observed forward market-data updates for this session: days, minutes,
-          gaps, spreads and depth. Missing intervals are not assumed covered.
-          Observed days do not approve the rule on how old a price may be.
+          Price updates seen for this trial: days, minutes, gaps, spreads and
+          depth. Missing intervals are not assumed covered. Observed days do not
+          approve the rule on how old a price may be.
         </p>
         <div className="flex flex-wrap items-end gap-3">
           <Button
@@ -599,11 +601,11 @@ function AssessmentCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Assessment against the numerical criteria</CardTitle>
+        <CardTitle>Check against the success criteria</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <p className="text-xs text-muted-foreground">
-          Checks sessions from one exact scope against the numerical criteria.
+          Checks trials from one exact setup against the numerical criteria.
           With no historical baseline supplied, matching criteria report what is
           missing instead of passing. Baselines you declare are not
           independently verified.
@@ -625,7 +627,7 @@ function AssessmentCard({
         >
           {assess.isPending
             ? "Assessing…"
-            : `Assess ${ids.length} session${ids.length === 1 ? "" : "s"}`}
+            : `Assess ${ids.length} trial${ids.length === 1 ? "" : "s"}`}
         </Button>
         {assess.error && <Alert tone="bad">{assess.error.message}</Alert>}
         {a && (

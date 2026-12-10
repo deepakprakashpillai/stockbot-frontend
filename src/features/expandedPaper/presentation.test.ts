@@ -44,7 +44,7 @@ describe("setup availability", () => {
   });
   it("still shows unknown pending decision codes verbatim", () => {
     expect(setupBlockers({ ...available, pending_decisions: ["D99"] })).toEqual(
-      ["Waiting on partner decision D99"],
+      ["Waiting on your decision D99"],
     );
   });
 });
@@ -52,13 +52,15 @@ describe("setup availability", () => {
 describe("partner decisions", () => {
   it("reports all answered with the date", () => {
     expect(partnerDecisionsText(catalogue().pending_decisions)).toBe(
-      "Partner decisions: all answered (5 Dec 2026)",
+      "Your decisions: all answered (5 Dec 2026)",
     );
   });
   it("lists decisions that are still open", () => {
     const rows = catalogue().pending_decisions;
     rows[0] = { ...rows[0], status: "AWAITING_PARTNER" };
-    expect(partnerDecisionsText(rows)).toContain("still open: D01");
+    expect(partnerDecisionsText(rows)).toContain(
+      "Waiting on your decision: D01",
+    );
     expect(partnerDecisionsText(undefined)).toBeNull();
   });
 });

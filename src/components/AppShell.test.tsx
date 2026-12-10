@@ -10,7 +10,7 @@ function renderShell() {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <ThemeProvider>
-        <MemoryRouter initialEntries={["/paper/models"]}>
+        <MemoryRouter initialEntries={["/paper"]}>
           <AppShell />
         </MemoryRouter>
       </ThemeProvider>
@@ -27,7 +27,7 @@ describe("AppShell", () => {
     const links = within(nav).getAllByRole("link");
     expect(links).toHaveLength(1);
     expect(links[0]).toHaveTextContent("Paper trading");
-    expect(links[0]).toHaveAttribute("href", "/paper/models");
+    expect(links[0]).toHaveAttribute("href", "/paper");
     expect(within(nav).queryByRole("button")).toBeNull();
     expect(
       screen.getByRole("link", { name: "Skip to main content" }),
@@ -43,7 +43,7 @@ describe("AppShell", () => {
     const drawer = screen.getByRole("dialog");
     expect(
       within(drawer).getByRole("link", { name: "Paper trading" }),
-    ).toHaveAttribute("href", "/paper/models");
+    ).toHaveAttribute("href", "/paper");
     expect(
       within(drawer).queryByRole("link", { name: "Run History" }),
     ).toBeNull();

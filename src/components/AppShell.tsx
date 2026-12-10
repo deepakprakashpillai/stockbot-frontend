@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 const mainLinks = [
-  { to: "/paper/models", label: "Paper trading", icon: Radio },
+  { to: "/paper", label: "Paper trading", icon: Radio },
 ] as const;
 
 type NavItem = { to: string; label: string; icon: typeof Radio };
@@ -61,7 +61,7 @@ export function AppShell() {
   const [navigationOpen, setNavigationOpen] = useState(false);
 
   useEffect(() => {
-    mainRef.current?.focus();
+    mainRef.current?.focus({ preventScroll: true });
   }, [location.pathname]);
 
   return (
@@ -74,7 +74,7 @@ export function AppShell() {
         <div className="border-b border-border p-5">
           <NavLink
             className="flex items-center gap-3 rounded-md text-lg font-semibold tracking-tight text-foreground focus-visible:outline-none"
-            to="/paper/models"
+            to="/paper"
           >
             <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
               <Bot size={20} aria-hidden="true" />
@@ -112,7 +112,7 @@ export function AppShell() {
       <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center border-b border-border bg-card px-4 md:hidden">
         <NavLink
           className="flex items-center gap-2 rounded-md text-base font-semibold tracking-tight text-foreground focus-visible:outline-none"
-          to="/paper/models"
+          to="/paper"
         >
           <div className="flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
             <Bot size={18} aria-hidden="true" />

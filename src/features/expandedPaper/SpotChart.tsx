@@ -72,15 +72,15 @@ export function SpotChart({
         label={`${indexLabel(index)} ${series.toLowerCase()} candlestick chart`}
         emptyText={
           none
-            ? "This session has no market preparation, so there are no bars."
+            ? "This trial has no market preparation, so there are no bars."
             : query.isLoading
               ? "Loading candles…"
               : "No completed bars in this range yet."
         }
       />
       <p className="text-xs text-muted-foreground">
-        Committed provider-completed bars (latest revision per bar, IST). Bars
-        are never invented.
+        Completed price bars from the data provider (IST). Bars are never
+        invented.
         {page?.truncated
           ? " The range was capped; older bars are not shown."
           : ""}

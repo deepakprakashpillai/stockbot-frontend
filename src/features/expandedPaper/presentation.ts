@@ -79,13 +79,14 @@ export const PROVENANCE_TEXT: Record<
   { label: string; detail: string; className: string }
 > = {
   SYNTHETIC: {
-    label: "Synthetic fixture",
+    label: "Test data",
     detail: "Built from controlled test data, not market prices.",
     className: "border-violet-500/50 bg-violet-500/10 text-violet-700",
   },
   REAL_FEED: {
-    label: "Real-feed paper",
-    detail: "Pretend money on the scoped live market feed. Not counted.",
+    label: "Live prices",
+    detail:
+      "Pretend money on live market prices. Not counted as an approved trial.",
     className: "border-sky-500/50 bg-sky-500/10 text-sky-700",
   },
 };
@@ -189,14 +190,14 @@ const DAY_FORMAT = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
   timeZone: "UTC",
 });
-/** "Partner decisions: all answered (5 Dec 2026)", or what is still open. */
+/** "Your decisions: all answered (5 Dec 2026)", or what is still open. */
 export function partnerDecisionsText(
   decisions: Catalogue["pending_decisions"] | undefined,
 ): string | null {
   if (!decisions) return null;
   const open = decisions.filter((d) => d.status !== "RESOLVED");
   if (open.length)
-    return `Partner decisions still open: ${open.map((d) => `${d.id} (${d.title})`).join("; ")}`;
+    return `Waiting on your decision: ${open.map((d) => `${d.id} (${d.title})`).join("; ")}`;
   const days = [
     ...new Set(decisions.map((d) => d.resolved_on).filter(Boolean)),
   ].sort();
@@ -204,7 +205,7 @@ export function partnerDecisionsText(
   const when = last
     ? ` (${DAY_FORMAT.format(new Date(`${last}T00:00:00Z`))})`
     : "";
-  return `Partner decisions: all answered${when}`;
+  return `Your decisions: all answered${when}`;
 }
 
 type OpenMargin = NonNullable<FinancialReport["open_margin"]>;
@@ -226,29 +227,29 @@ export const FEED_TEXT: Record<
 > = {
   WAITING: { label: "Waiting", tone: "neutral", detail: "No update yet." },
   UNKNOWN_SCOPE: {
-    label: "Unknown scope",
+    label: "Unknown",
     tone: "warn",
     detail: "The feed scope could not be determined.",
   },
   RECEIVING: {
-    label: "Receiving",
+    label: "Live",
     tone: "good",
     detail: "Updates are arriving. This is not approval to trade.",
   },
   STALE: {
-    label: "Stale",
+    label: "Delayed",
     tone: "warn",
     detail: "No recent update inside the freshness window.",
   },
   INTERRUPTED: {
-    label: "Interrupted",
+    label: "Disconnected",
     tone: "bad",
     detail: "The connection dropped.",
   },
   RECOVERING: { label: "Recovering", tone: "warn", detail: "Reconnecting." },
   ENDED: { label: "Ended", tone: "neutral", detail: "The feed has ended." },
   CLOCK_INVALID: {
-    label: "Clock invalid",
+    label: "Clock problem",
     tone: "bad",
     detail: "The server clock could not be trusted.",
   },
@@ -273,7 +274,7 @@ export function setupBlockers(
     reasons.push("Starting this setup is not supported yet");
   if (setup.pending_decisions.length)
     reasons.push(
-      `Waiting on partner decision ${setup.pending_decisions.map(decisionTitle).join("; ")}`,
+      `Waiting on your decision ${setup.pending_decisions.map(decisionTitle).join("; ")}`,
     );
   if (setup.adapter_registered && !setup.configurations.length)
     reasons.push("No variants are offered");
@@ -305,15 +306,59 @@ export function allowedActions(state: string): LifecycleAction[] {
   }
 }
 
+/** Plain names for the trial's life-cycle state. */
+const STATE_TEXT: Record<string, string> = {
+  CREATED: "Not started",
+  STARTING: "Starting",
+  WARMING: "Getting ready",
+  RUNNING: "Running",
+  PAUSED: "Paused",
+  STOPPING: "Stopping",
+  STOPPED: "Stopped",
+  FAILED: "Failed",
+};
+export const stateLabel = (state: string) =>
+  STATE_TEXT[state] ?? humanize(state);
+
+/** Trials that belong on the Today view: still active, or in the current cycle. */
+export function isCurrent(trial: TrialSummary, today = todayIst()) {
+  return (
+    [
+      "CREATED",
+      "STARTING",
+      "WARMING",
+      "RUNNING",
+      "PAUSED",
+      "STOPPING",
+    ].includes(trial.state) || trial.scope.expiry >= today
+  );
+}
+
+const SHORT_DAY = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+/** "10 Dec" from "2026-12-10"; anything unexpected is shown as given. */
+export function shortDay(day: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(day)
+    ? SHORT_DAY.format(new Date(`${day}T00:00:00Z`))
+    : day;
+}
+
+/** "Model 6 6A · Nifty · expiry 10 Dec" */
+export const trialTitle = (trial: Pick<TrialSummary, "scope">) =>
+  `${modelLabel(trial.scope.model)} ${trial.scope.configuration} · ${indexLabel(trial.scope.index)} · expiry ${shortDay(trial.scope.expiry)}`;
+
 export function sessionLabel(trial: TrialSummary): string {
   const { scope } = trial;
   return [
     `${modelLabel(scope.model)} ${scope.configuration}`,
     indexLabel(scope.index),
     scope.expiry,
-    humanize(trial.state),
-    trial.fixture_only ? "SYNTHETIC" : "",
-    scope.shadow ? "SHADOW" : "",
+    stateLabel(trial.state),
+    trial.fixture_only ? "Test data" : "",
+    scope.shadow ? "Comparison run" : "",
   ]
     .filter(Boolean)
     .join(" · ");

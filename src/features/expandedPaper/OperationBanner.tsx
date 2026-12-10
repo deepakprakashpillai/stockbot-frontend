@@ -9,7 +9,7 @@ function step(op: NonNullable<OperationState["op"]>): string {
       ? "Waiting for the system to carry it out"
       : `Sending: ${ACTION_LABEL[op.body.action].toLowerCase()}`;
   if (!op.versionId) return "Starting (1 of 4): saving the strategy";
-  if (!op.trialId) return "Starting (2 of 4): creating the session";
+  if (!op.trialId) return "Starting (2 of 4): creating the trial";
   if (!op.commandId) return "Starting (3 of 4): asking it to start";
   return "Starting (4 of 4): waiting for it to begin";
 }

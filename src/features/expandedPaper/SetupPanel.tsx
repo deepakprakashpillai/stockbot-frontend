@@ -179,7 +179,7 @@ function SetupCard({
               onClick={() => onSelect(c.configuration)}
             >
               {c.configuration}
-              {c.shadow_required ? " · shadow only" : ""}
+              {c.shadow_required ? " · comparison run only" : ""}
             </Button>
           ))}
         </div>
@@ -191,10 +191,11 @@ function SetupCard({
         </ul>
       )}
       {setup.code_version && (
-        <p className="mt-2 text-xs text-muted-foreground">
+        <details className="mt-2 text-xs text-muted-foreground">
+          <summary className="cursor-pointer">Details</summary>
           Version {setup.code_version}
           {setup.policy_version ? ` · rules ${setup.policy_version}` : ""}
-        </p>
+        </details>
       )}
     </div>
   );
@@ -294,7 +295,7 @@ function StartForm({
         <CardTitle>
           2. Expiry and check: {modelLabel(setup.model)} {configuration} ·{" "}
           {indexLabel(setup.index)}
-          {shadow ? " (shadow)" : ""}
+          {shadow ? " (comparison run)" : ""}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
@@ -368,12 +369,12 @@ function StartForm({
               ))}
               {result.unresolved_trial_id && (
                 <p className="mt-1 text-xs">
-                  An unresolved session blocks this model and index.
+                  An unresolved trial blocks this model and index.
                 </p>
               )}
               {result.existing_cycle_trial_id && (
                 <p className="mt-1 text-xs">
-                  A session already exists for this expiry.
+                  A trial already exists for this expiry.
                 </p>
               )}
               {result.readiness.deferred_to_start.length > 0 && (
@@ -434,10 +435,10 @@ function StartForm({
             }
             onClick={start}
           >
-            Start paper session
+            Start trial
           </Button>
           <p className="text-xs text-muted-foreground">
-            Creates a saved session and starts it. Pretend money only; no real
+            Creates a saved trial and starts it. Pretend money only; no real
             orders. Closing this page does not stop it.
           </p>
         </div>
