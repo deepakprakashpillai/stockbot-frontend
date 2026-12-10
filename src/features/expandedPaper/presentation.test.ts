@@ -8,6 +8,7 @@ import {
   isAvailable,
   openMarginSummary,
   partnerDecisionsText,
+  variantLabel,
   preflightText,
   reasonNotice,
   setupBlockers,
@@ -134,5 +135,14 @@ describe("comparison scope", () => {
     expect(
       comparableWith(a, trial({ scope: { ...a.scope, index: "SENSEX" } })),
     ).toBe(false);
+  });
+});
+
+describe("variantLabel", () => {
+  it("does not repeat the model number", () => {
+    expect(variantLabel("MODEL6", "6A")).toBe("Model 6A");
+    expect(variantLabel("MODEL5", "5A-v0.2")).toBe("Model 5A-v0.2");
+    expect(variantLabel("MODEL2", "wing_200")).toBe("Model 2 wing_200");
+    expect(variantLabel("MONTHLY_HEDGE", "H1")).toBe("Monthly hedge H1");
   });
 });

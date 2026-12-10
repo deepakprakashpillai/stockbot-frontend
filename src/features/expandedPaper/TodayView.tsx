@@ -1,14 +1,14 @@
 import { useEffect, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
-import { listTrials } from "@/api/expandedPaper";
+import { getStatus, listTrials } from "@/api/expandedPaper";
 import { Button } from "@/components/ui/button";
 import { Attention } from "./Attention";
 import { Empty } from "./parts";
 import { TrialCard } from "./TrialCard";
 import type { OperationState } from "./useOperation";
 import { remember, remembered } from "./selection";
-import { isCurrent } from "./presentation";
+import { holdsPosition, isCurrent } from "./presentation";
 
 /** What is running today, whether it traded, and what needs a decision. */
 export function TodayView({ operation }: { operation: OperationState }) {
@@ -18,10 +18,22 @@ export function TodayView({ operation }: { operation: OperationState }) {
     queryFn: () => listTrials({ model: "", index: "" }),
     refetchInterval: 10000,
   });
-  const current = useMemo(
-    () => (trials.data ?? []).filter((t) => isCurrent(t)),
-    [trials.data],
+  const all = useMemo(() => trials.data ?? [], [trials.data]);
+  // Older or stopped trials are checked too, so a held position is never hidden.
+  const older = all.filter((t) => !isCurrent(t));
+  const olderStatus = useQueries({
+    queries: older.map((t) => ({
+      queryKey: ["expanded", "status", t.trial_id],
+      queryFn: () => getStatus(t.trial_id),
+      refetchInterval: 30000,
+    })),
+  });
+  const holding = new Set(
+    older
+      .filter((_, i) => holdsPosition(olderStatus[i]?.data))
+      .map((t) => t.trial_id),
   );
+  const current = all.filter((t) => isCurrent(t) || holding.has(t.trial_id));
 
   // The open card: from the address, then this browser, then the first trial.
   const wanted = params.get("session") || remembered();

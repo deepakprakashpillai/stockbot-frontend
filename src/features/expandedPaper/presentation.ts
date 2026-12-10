@@ -5,6 +5,7 @@ import type {
   OptionIndex,
   OptionModel,
   Setup,
+  StatusPanel,
   TrialSummary,
 } from "@/api/expandedPaper";
 
@@ -23,6 +24,17 @@ export const INDICES: { value: OptionIndex; label: string }[] = [
 
 export const modelLabel = (model: string) =>
   MODELS.find((m) => m.value === model)?.label ?? humanize(model);
+/**
+ * "Model 6A" rather than "Model 6 6A": when the variant already starts with
+ * the model number, the number is not repeated. Otherwise "Model 2 wing_200".
+ */
+export function variantLabel(model: string, configuration: string) {
+  const label = modelLabel(model);
+  const number = /(\d+)$/.exec(label)?.[1];
+  return number && configuration.startsWith(number)
+    ? `${label.slice(0, -number.length)}${configuration}`
+    : `${label} ${configuration}`;
+}
 export const indexLabel = (index: string) =>
   INDICES.find((i) => i.value === index)?.label ?? humanize(index);
 
@@ -320,6 +332,27 @@ const STATE_TEXT: Record<string, string> = {
 export const stateLabel = (state: string) =>
   STATE_TEXT[state] ?? humanize(state);
 
+/** Results where a position is, or may still be, held. */
+export const HELD_STATUSES: ExecutionStatus[] = [
+  "ENTRY_PENDING",
+  "OPEN",
+  "EXIT_PENDING",
+  "AWAITING_SETTLEMENT",
+  "UNRESOLVED",
+];
+export const holdsPosition = (panel: StatusPanel | undefined) =>
+  !!panel &&
+  (!!panel.detail.position ||
+    HELD_STATUSES.includes(panel.detail.execution_status));
+/** True when the trial has ended (stopped or failed) but still holds a position. */
+export const endedWithPosition = (
+  state: string,
+  panel: StatusPanel | undefined,
+) => ["STOPPED", "FAILED"].includes(state) && holdsPosition(panel);
+/** "Stopped – position still open" */
+export const endedWithPositionLabel = (state: string) =>
+  `${stateLabel(state)} – position still open`;
+
 /** Trials that belong on the Today view: still active, or in the current cycle. */
 export function isCurrent(trial: TrialSummary, today = todayIst()) {
   return (
@@ -348,12 +381,12 @@ export function shortDay(day: string) {
 
 /** "Model 6 6A · Nifty · expiry 10 Dec" */
 export const trialTitle = (trial: Pick<TrialSummary, "scope">) =>
-  `${modelLabel(trial.scope.model)} ${trial.scope.configuration} · ${indexLabel(trial.scope.index)} · expiry ${shortDay(trial.scope.expiry)}`;
+  `${variantLabel(trial.scope.model, trial.scope.configuration)} · ${indexLabel(trial.scope.index)} · expiry ${shortDay(trial.scope.expiry)}`;
 
 export function sessionLabel(trial: TrialSummary): string {
   const { scope } = trial;
   return [
-    `${modelLabel(scope.model)} ${scope.configuration}`,
+    variantLabel(scope.model, scope.configuration),
     indexLabel(scope.index),
     scope.expiry,
     stateLabel(trial.state),

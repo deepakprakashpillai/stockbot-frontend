@@ -9,6 +9,8 @@ import {
 import { Alert, ReasonList } from "./parts";
 import { useCatalogue } from "./useCatalogue";
 import {
+  endedWithPosition,
+  endedWithPositionLabel,
   formatTime,
   isAlertReason,
   partnerDecisionsText,
@@ -77,6 +79,14 @@ export function Attention({
           <Name>{name}</Name>Could not refresh:{" "}
           {failure.message.replace(/\.?$/, ".")} Showing the last good data from{" "}
           {formatTime(panel.as_of)}; it may be stale.
+        </Alert>,
+      );
+    if (endedWithPosition(trial.state, panel))
+      items.push(
+        <Alert key={`${key}-held`} tone="bad">
+          <Name>{name}</Name>
+          {endedWithPositionLabel(trial.state)}. The trial has ended, but a
+          position is still held. Stopping does not close a position.
         </Alert>,
       );
     if (trial.state === "FAILED")

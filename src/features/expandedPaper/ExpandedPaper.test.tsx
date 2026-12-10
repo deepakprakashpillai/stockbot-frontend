@@ -52,7 +52,14 @@ const json = (data: unknown, status = 200) =>
   });
 
 function backend(url: string) {
-  const path = url.replace(/^.*\/api\/v1\/option-trials/, "");
+  let path = url.replace(/^.*\/api\/v1\/option-trials/, "");
+  // Other listed trials share the main trial's answers, with their own status.
+  const other = trials.find(
+    (t) => t.trial_id !== TRIAL_ID && path.startsWith(`/${t.trial_id}/`),
+  );
+  if (other && path.startsWith(`/${other.trial_id}/status`))
+    return json(statusPanel(execution, {}, other));
+  if (other) path = path.replace(other.trial_id, TRIAL_ID);
   if (path.startsWith("/setups"))
     return json({
       items: path.includes("index=NIFTY") ? setups() : [],
@@ -216,7 +223,7 @@ it("restores the saved trial in Reports after the browser is reopened", async ()
   trials = [other, trial()];
   localStorage.setItem("stockbot-expanded-paper-session", TRIAL_ID);
   renderPage("/paper/reports");
-  await screen.findByRole("heading", { name: /Model 6 6A/ });
+  await screen.findByRole("heading", { name: /Model 6A/ });
   const options = screen.getAllByRole("option").map((o) => o.textContent);
   expect(options.some((o) => o?.includes("Test data"))).toBe(true);
   expect(options.some((o) => o?.includes("SYNTHETIC"))).toBe(false);
@@ -497,7 +504,7 @@ it("checks readiness by itself once the expiry is chosen", async () => {
 
 it("keeps the start steps on their own tab and opens them from Today", async () => {
   renderPage();
-  await screen.findByRole("heading", { name: /Model 6 6A/ });
+  await screen.findByRole("heading", { name: /Model 6A/ });
   expect(screen.queryByText("1. Pick a model")).toBeNull();
   const nav = screen.getByRole("navigation", {
     name: "Paper trading sections",
@@ -524,12 +531,12 @@ it("shows one card per trial today with plain figures and nothing to attend to",
     }),
   ];
   renderPage();
-  const card = await screen.findByRole("article", { name: /Model 6 6A/ });
+  const card = await screen.findByRole("article", { name: /Model 6A/ });
   await waitFor(() => expect(card.textContent).toContain("₹1,250.50"));
   expect(card.textContent).toContain("Today's profit or loss");
   expect(card.textContent).toContain("Open position");
   expect(card.textContent).toContain("Running");
-  const shadow = screen.getByRole("article", { name: /Model 6 6B/ });
+  const shadow = screen.getByRole("article", { name: /Model 6B/ });
   expect(shadow.textContent).toContain("Comparison run");
   expect(
     screen.getByRole("button", { name: "Hide controls and details" }),
@@ -587,4 +594,45 @@ it("offers the download in Reports and warns in one attention area", async () =>
     ),
   );
   expect(strip.textContent).toContain("Your decisions: all answered");
+});
+
+it("keeps a stopped trial that still holds a position on Today", async () => {
+  const stopped = trial({
+    trial_id: "55555555-5555-4555-8555-555555555555",
+    state: "STOPPED",
+    scope: { ...trial().scope, expiry: "2026-01-01", configuration: "6B" },
+  });
+  trials = [stopped];
+  execution = "OPEN";
+  renderPage();
+  const card = await screen.findByRole("article", { name: /Model 6B/ });
+  await waitFor(() =>
+    expect(card.textContent).toContain("Stopped – position still open"),
+  );
+  const strip = screen.getByTestId("alerts-strip");
+  await waitFor(() =>
+    expect(strip.textContent).toContain(
+      "Stopped – position still open. The trial has ended",
+    ),
+  );
+});
+
+it("leaves a stopped past trial with nothing held off Today", async () => {
+  trials = [
+    trial({
+      trial_id: "55555555-5555-4555-8555-555555555555",
+      state: "STOPPED",
+      scope: { ...trial().scope, expiry: "2026-01-01" },
+    }),
+  ];
+  execution = "CLOSED";
+  renderPage();
+  await screen.findByText(/Nothing is running today/);
+});
+
+it("names the variant without repeating the model number", async () => {
+  renderPage();
+  await screen.findByRole("heading", {
+    name: "Model 6A · Nifty · expiry 10 Dec",
+  });
 });

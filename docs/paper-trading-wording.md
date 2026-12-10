@@ -19,6 +19,8 @@ Labels that were renamed (old → new):
 | Trial list        | SYNTHETIC / SHADOW                                                                 | Test data / Comparison run                                                                      |
 | Trial badge       | Shadow (for comparison only)                                                       | Comparison run                                                                                  |
 | Trial badge       | Practice only                                                                      | (removed; page notice covers it)                                                                |
+| Trial name        | Model 6 6A                                                                         | Model 6A (model number not repeated)                                                            |
+| Trial badge       | (new)                                                                              | Stopped – position still open                                                                   |
 | Alerts            | (one strip)                                                                        | Needs your attention                                                                            |
 | Alerts            | Partner decisions: all answered (date)                                             | Your decisions: all answered (date)                                                             |
 | Alerts            | Partner decisions still open: …                                                    | Waiting on your decision: …                                                                     |

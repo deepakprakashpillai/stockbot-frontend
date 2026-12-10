@@ -16,6 +16,8 @@ import { useCatalogue } from "./useCatalogue";
 import type { OperationState } from "./useOperation";
 import {
   OUTCOMES,
+  endedWithPosition,
+  endedWithPositionLabel,
   formatMoney,
   formatTime,
   humanize,
@@ -73,9 +75,17 @@ export function TrialCard({
           </h3>
           {trial.scope.shadow && <Pill tone="info">Comparison run</Pill>}
           {trial.fixture_only && <ProvenanceBadge provenance="SYNTHETIC" />}
-          <Pill tone={trial.state === "FAILED" ? "bad" : "neutral"}>
-            <span title={trial.state}>{stateLabel(trial.state)}</span>
-          </Pill>
+          {endedWithPosition(trial.state, panel) ? (
+            <Pill tone="bad">
+              <span title={trial.state}>
+                {endedWithPositionLabel(trial.state)}
+              </span>
+            </Pill>
+          ) : (
+            <Pill tone={trial.state === "FAILED" ? "bad" : "neutral"}>
+              <span title={trial.state}>{stateLabel(trial.state)}</span>
+            </Pill>
+          )}
         </div>
 
         {status.error && !panel && (

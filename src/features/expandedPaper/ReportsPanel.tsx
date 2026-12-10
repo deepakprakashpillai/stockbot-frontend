@@ -19,7 +19,7 @@ import {
   formatMoney,
   humanize,
   indexLabel,
-  modelLabel,
+  variantLabel,
   moneyTone,
   comparableWith,
   sessionLabel,
@@ -471,8 +471,11 @@ function ComparisonResult({ report }: { report: ComparisonReport }) {
             {report.items.map((item) => (
               <tr key={item.trial.trial_id} className="border-t">
                 <td className="py-1">
-                  {modelLabel(item.trial.scope.model)}{" "}
-                  {item.trial.scope.configuration} · {item.trial.scope.expiry}
+                  {variantLabel(
+                    item.trial.scope.model,
+                    item.trial.scope.configuration,
+                  )}{" "}
+                  · {item.trial.scope.expiry}
                 </td>
                 <td>{item.trial.scope.shadow ? "Comparison run" : "Main"}</td>
                 <td className={moneyTone(item.totals.realized_net)}>

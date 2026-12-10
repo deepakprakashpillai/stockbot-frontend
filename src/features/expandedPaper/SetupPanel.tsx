@@ -24,6 +24,7 @@ import {
   isAvailable,
   modelLabel,
   preflightText,
+  variantLabel,
   setupBlockers,
   todayIst,
 } from "./presentation";
@@ -293,7 +294,7 @@ function StartForm({
     <Card>
       <CardHeader>
         <CardTitle>
-          2. Expiry and check: {modelLabel(setup.model)} {configuration} ·{" "}
+          2. Expiry and check: {variantLabel(setup.model, configuration)} ·{" "}
           {indexLabel(setup.index)}
           {shadow ? " (comparison run)" : ""}
         </CardTitle>
