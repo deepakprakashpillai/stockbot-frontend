@@ -1,8 +1,3 @@
-import createClient from "openapi-fetch";
-
-import type { paths } from "./generated/schema";
-import { getRuntimeConfig } from "../lib/config";
-
 export const SESSION_STATE_EVENT = "stockbot:session-state";
 
 export type SessionStateReason = "expired" | "signed-out";
@@ -29,9 +24,3 @@ export async function authenticatedFetch(
   }
   return response;
 }
-
-export const apiClient = createClient<paths>({
-  baseUrl: getRuntimeConfig().apiBaseUrl,
-  credentials: "include",
-  fetch: authenticatedFetch,
-});

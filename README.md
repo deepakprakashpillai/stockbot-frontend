@@ -1,12 +1,15 @@
 # StockBOT Frontend
 
-The independent React/TypeScript frontend for StockBOT. It consumes the
-versioned backend OpenAPI contract and contains no trading logic or backend
-source imports. Shared architecture plans are in [`../docs/`](../docs/README.md).
+The independent React/TypeScript frontend for StockBOT. It has one page:
+paper trading (`/paper/models`), which consumes the versioned backend
+`stockbot.expanded-paper-api.v1` contract and contains no trading logic or
+backend source imports. Shared architecture plans are in
+[`../docs/`](../docs/README.md).
 
-The current backtest workspace runs the synthetic `PLATFORM_DEMO` pipeline and
-shows immutable inputs, demo metrics, equity/drawdown, nested placeholder legs,
-signals and events. These outputs use `DEMO_UNITS` and are not financial P&L.
+The older research screens (backtests, Studio, Library, datasets, experiments,
+comparisons and the original Model 2 pages) were removed from the website on
+2026-12-10. Old links redirect to paper trading. The backend keeps its backtest
+APIs for historical reproducibility.
 
 ## Setup
 
@@ -49,32 +52,14 @@ The API and WebSocket URLs must use the same hostname so the session boundary
 is predictable. Configure that browser origin in the backend CORS/origin
 allowlist. TLS termination may sit in front of this container. Never place an
 access key or server secret in a `VITE_*` variable or runtime config.
-The development-only `/dev/system` page checks the Phase 1 backend foundation.
 
 ## Contract workflow
 
-The committed `contracts/` snapshot is the pinned backend contract. To adopt a
-new backend version explicitly:
+The only pinned backend contract is `contracts/expanded-paper-api-v1.json`
+(see [Expanded paper trial](#expanded-paper-trial-models-2456-and-monthly-hedge)).
+`contract:check` verifies its checksum and route list, regenerates
+`src/api/generated/expanded-paper.d.ts` and fails if anything changed.
 
-```bash
-BACKEND_WEBSOCKET_PATH=../stockBOT-backend/contracts/websocket-v1.json \
-  BACKEND_OPENAPI_PATH=../stockBOT-backend/contracts/openapi.json \
-  pnpm contract:sync
-pnpm contract:generate
-pnpm contract:check
-```
-
-`contract:check` independently verifies the pinned REST and WebSocket
-checksums, their declared versions, generated REST types, and the WebSocket
-demo-safety invariants.
-
-## MVP safety boundary
-
-`PLATFORM_DEMO` remains a synthetic, non-financial `DEMO_UNITS` fixture. The
-Library and Studio also support Bull Call Spread V1 with an immutable
-derivatives bundle, option contracts, and historical option-close execution.
-Its INR outcomes are prominently labelled estimates because configurable
-slippage is applied to OHLC closes; they are not executable bid/ask fills.
 Broker integration and live trading are intentionally absent.
 
 ## Verification
@@ -88,7 +73,7 @@ pnpm contract:check
 pnpm build
 ```
 
-## Model 2 paper simulation
+## Local paper trading stack
 
 With Docker Desktop running and the backend's existing `.env` and private Upstox
 token file configured, run `bash scripts/start-paper-local.sh` from this checkout.
@@ -98,37 +83,6 @@ existing Compose volumes, migrates the configured database, and starts the API, 
 and frontend. Keep the terminal open; Ctrl+C stops those processes. A current
 backend-prepared expiry setup and an eligible market window are required for a
 real-feed session. Credentials remain on the backend.
-
-### Controlled-price integration environment
-
-Run `bash scripts/start-paper-test.sh`, then open
-`http://127.0.0.1:5174/` and sign in with your existing local access key.
-Docker Desktop must be running. This uses a separate PostgreSQL container and
-API on port 8001; it does not connect to Upstox or your normal saved sessions.
-The normal app may stay running. The different hostname also separates cookies.
-
-Click **Start continuous feed**. The simulator creates a session through the real
-backend API and starts a loopback WebSocket sending six Upstox-format instrument
-updates every second. Click **Start session** in the standard session controls;
-the accelerated clock reaches entry in about 10 seconds. Watch the quote table,
-positions and account. Refreshing the page does not stop the simulator.
-
-**Move to target** advances to expiry morning and injects synthetic completed bars
-to trigger the strategy's target logic. **Disconnect feed** closes the upstream
-socket and records a gap. **Reconnect feed** starts a new connection generation;
-then explicitly **Resume and acknowledge gaps** using the standard session
-button. The recovery policy attempts to close the open position. The normal feed
-card uses the real calendar and can show MARKET CLOSED; the clearly labelled
-simulator panel reports the synthetic stream and accelerated clock separately.
-
-The WebSocket uses the real Upstox packet reader, protobuf decoder and normalizer.
-Synthetic metadata and completed candle events are supplied directly by the test
-harness; Upstox authorization/REST endpoints are not emulated. This does not
-validate Upstox availability, real liquidity or trading performance.
-
-Ctrl+C stops the test stack. Start the script again for a fresh isolated database
-and another scenario; stopping with an open position does not fabricate an exit.
-Stopped test containers are retained for inspection.
 
 ## Expanded paper trial (Models 2/4/5/6 and monthly hedge)
 
@@ -149,7 +103,7 @@ Start the backend with the commands in
 The contract is pinned in `contracts/expanded-paper-api-v1.json`. To update it:
 
 ```bash
-BACKEND_EXPANDED_OPENAPI_PATH=../stockBOT-backend/contracts/paper-trial/expanded-api-v1.json pnpm contract:sync:expanded
+BACKEND_EXPANDED_OPENAPI_PATH=../stockBOT-backend/contracts/paper-trial/expanded-api-v1.json pnpm contract:sync
 pnpm contract:generate
 ```
 

@@ -1,20 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
-import {
-  ChevronRight,
-  GitCompare,
-  LayoutDashboard,
-  List,
-  LogOut,
-  Bot,
-  FlaskConical,
-  PlayCircle,
-  Radio,
-  Library,
-  Menu,
-  X,
-} from "lucide-react";
+import { LogOut, Bot, Radio, Menu, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
 import { deleteAuthSession } from "../api/auth";
@@ -26,15 +13,6 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 
 const mainLinks = [
   { to: "/paper/models", label: "Paper trading", icon: Radio },
-] as const;
-
-const researchLinks = [
-  { to: "/research", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/studio", label: "Studio", icon: PlayCircle },
-  { to: "/backtests/history", label: "Run History", icon: List },
-  { to: "/comparisons", label: "Comparisons", icon: GitCompare },
-  { to: "/experiments", label: "Experiments", icon: FlaskConical },
-  { to: "/library", label: "Library", icon: Library },
 ] as const;
 
 type NavItem = { to: string; label: string; icon: typeof Radio };
@@ -49,7 +27,6 @@ function NavItemLink({
   const { to, label, icon: Icon } = item;
   return (
     <NavLink
-      end={to === "/research"}
       to={to}
       onClick={onNavigate}
       className={({ isActive }) =>
@@ -68,36 +45,11 @@ function NavItemLink({
 }
 
 function NavigationLinks({ onNavigate }: { onNavigate?: () => void }) {
-  const { pathname } = useLocation();
-  const onResearchPage = !pathname.startsWith("/paper");
-  const [openedByUser, setOpenedByUser] = useState(false);
-  const open = openedByUser || onResearchPage;
   return (
     <nav aria-label="Primary navigation" className="flex flex-col gap-1">
       {mainLinks.map((item) => (
         <NavItemLink item={item} key={item.to} onNavigate={onNavigate} />
       ))}
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpenedByUser(!open)}
-        className="mt-3 flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none"
-      >
-        <ChevronRight
-          className={cn(
-            "size-[18px] shrink-0 transition-transform",
-            open && "rotate-90",
-          )}
-          aria-hidden="true"
-        />
-        Research (older)
-      </button>
-      {open &&
-        researchLinks.map((item) => (
-          <div className="pl-3" key={item.to}>
-            <NavItemLink item={item} onNavigate={onNavigate} />
-          </div>
-        ))}
     </nav>
   );
 }

@@ -1,4 +1,5 @@
-import { apiClient } from "./client";
+import { getRuntimeConfig } from "../lib/config";
+import { authenticatedFetch } from "./client";
 
 export class ApiError extends Error {
   constructor(
@@ -14,33 +15,36 @@ function requestId(response: Response): string | undefined {
   return response.headers.get("X-Request-ID") ?? undefined;
 }
 
+type HealthResponse = { status: string };
+type ReadinessResponse = { status: string; checks?: Record<string, string> };
+type SystemResponse = { api_version: string; [key: string]: unknown };
+
+async function getJson<T>(path: string, failure: string, allowError = false) {
+  const response = await authenticatedFetch(
+    `${getRuntimeConfig().apiBaseUrl}${path}`,
+    { headers: { Accept: "application/json" } },
+  );
+  if (!response.ok && !allowError) {
+    throw new ApiError(failure, requestId(response), response.status);
+  }
+  try {
+    return { data: (await response.json()) as T, response };
+  } catch {
+    throw new ApiError(failure, requestId(response), response.status);
+  }
+}
+
+/** Health checks used by the live backend smoke test (`pnpm test:live-api`). */
 export async function getSystemStatus() {
   const [health, readiness, system] = await Promise.all([
-    apiClient.GET("/health"),
-    apiClient.GET("/ready"),
-    apiClient.GET("/api/v1/system"),
-  ]);
-  if (!health.data || !health.response.ok) {
-    throw new ApiError(
-      "The API health check failed.",
-      requestId(health.response),
-      health.response.status,
-    );
-  }
-  if (!system.data || !system.response.ok) {
-    throw new ApiError(
-      "The API system check failed.",
-      requestId(system.response),
-      system.response.status,
-    );
-  }
-  if (!readiness.data) {
-    throw new ApiError(
+    getJson<HealthResponse>("/health", "The API health check failed."),
+    getJson<ReadinessResponse>(
+      "/ready",
       "The API readiness check returned no details.",
-      requestId(readiness.response),
-      readiness.response.status,
-    );
-  }
+      true,
+    ),
+    getJson<SystemResponse>("/api/v1/system", "The API system check failed."),
+  ]);
   return {
     health: health.data,
     readiness: readiness.data,

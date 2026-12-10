@@ -36,12 +36,19 @@ function open(path: string) {
   );
 }
 
-it.each(["/", "/paper", "/paper/models", "/nonsense"])(
-  "%s lands on paper trading",
-  async (path) => {
-    open(path);
-    expect(
-      await screen.findByRole("heading", { name: "Paper trading" }),
-    ).toBeTruthy();
-  },
-);
+it.each([
+  "/",
+  "/paper",
+  "/paper/models",
+  "/nonsense",
+  "/studio",
+  "/research",
+  "/backtests/abc123",
+  "/library?tab=datasets",
+  "/dev/system",
+])("%s lands on paper trading", async (path) => {
+  open(path);
+  expect(
+    await screen.findByRole("heading", { name: "Paper trading" }),
+  ).toBeTruthy();
+});

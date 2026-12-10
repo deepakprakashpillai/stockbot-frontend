@@ -10,12 +10,12 @@ describe("authenticatedFetch", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response(null, { status: 200 }));
 
-    await authenticatedFetch("https://api.example.test/api/v1/datasets", {
+    await authenticatedFetch("https://api.example.test/api/v1/option-trials", {
       method: "POST",
     });
 
     expect(fetchMock).toHaveBeenCalledWith(
-      "https://api.example.test/api/v1/datasets",
+      "https://api.example.test/api/v1/option-trials",
       expect.objectContaining({ method: "POST", credentials: "include" }),
     );
   });
@@ -27,7 +27,7 @@ describe("authenticatedFetch", () => {
     const listener = vi.fn();
     window.addEventListener(SESSION_STATE_EVENT, listener);
 
-    await authenticatedFetch("http://localhost:8000/api/v1/backtests");
+    await authenticatedFetch("http://localhost:8000/api/v1/option-trials");
 
     expect(listener).toHaveBeenCalledOnce();
     expect((listener.mock.calls[0][0] as CustomEvent).detail).toBe("expired");
